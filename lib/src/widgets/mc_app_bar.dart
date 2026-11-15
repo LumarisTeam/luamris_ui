@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Material [AppBar] wrapper with an optional automatic back button.
@@ -48,7 +49,7 @@ class McAppBar extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: false,
       leading: shouldShowBackButton
           ? IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(CupertinoIcons.chevron_back),
               onPressed:
                   onBackPressed ?? () => Navigator.of(context).maybePop(),
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
