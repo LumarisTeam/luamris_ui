@@ -156,11 +156,97 @@ void main() {
     );
   });
 
-  testWidgets('does not use Material ink widgets', (tester) async {
+  testWidgets('should_show_ripple_and_fire_once_when_tapped', (tester) async {
+    var taps = 0;
     await tester.pumpWidget(
-      _harness(McListTile(title: const Text('Cupertino'), onTap: () {})),
+      _harness(McListTile(title: const Text('Cupertino'), onTap: () => taps++)),
     );
 
-    expect(find.byType(InkWell), findsNothing);
+    final ink = tester.widget<InkWell>(find.byType(InkWell));
+    expect(ink.splashFactory, InkRipple.splashFactory);
+    expect(find.byType(CupertinoButton), findsNothing);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Cupertino')),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(taps, 0);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'should_clip_selected_ripple_when_using_custom_directional_corners',
+    (tester) async {
+      const radius = BorderRadiusDirectional.only(
+        topStart: Radius.circular(24),
+      );
+      const color = Color(0xFF123456);
+      await tester.pumpWidget(
+        _harness(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: McCard.elevated(
+              child: McListTile(
+                title: const Text('Selected'),
+                selected: true,
+                selectedBackgroundColor: color,
+                borderRadius: radius,
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final surfaceFinder = find.descendant(
+        of: find.byType(McListTile),
+        matching: find.byType(Material),
+      );
+      final surface = tester.widget<Material>(surfaceFinder);
+      final ink = tester.widget<InkWell>(find.byType(InkWell));
+      expect(surface.color, color);
+      expect(surface.clipBehavior, Clip.antiAlias);
+      expect(surface.shape, ink.customBorder);
+      final context = tester.element(find.byType(McListTile));
+      expect(
+        surface.shape!
+            .getOuterPath(
+              const Rect.fromLTWH(0, 0, 340, 60),
+              textDirection: TextDirection.rtl,
+            )
+            .getBounds(),
+        const Rect.fromLTWH(0, 0, 340, 60),
+      );
+      expect(
+        McSmoothCorners.resolve(context, radius).topRight,
+        const Radius.circular(24),
+      );
+      await tester.tap(find.text('Selected'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('should_keep_trailing_control_independent_when_tapped', (
+    tester,
+  ) async {
+    var taps = 0;
+    var changes = 0;
+    await tester.pumpWidget(
+      _harness(
+        McListTile(
+          title: const Text('Switch'),
+          onTap: () => taps++,
+          trailing: CupertinoSwitch(value: false, onChanged: (_) => changes++),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.pumpAndSettle();
+    expect(changes, 1);
+    expect(taps, 0);
   });
 }

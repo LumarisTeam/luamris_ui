@@ -14,7 +14,7 @@ dependencies:
   luamris_ui:
     git:
       url: https://github.com/LumarisTeam/luamris_ui
-      ref: v0.5.1
+      ref: v0.5.5
 ```
 
 ```dart
@@ -185,7 +185,7 @@ final primary = context.mc.primary;      // Color，主色调
 
 | 组件 | 说明 |
 |------|------|
-| `McListTile` | 列表行：标题 + 副标题 + leading / trailing，支持点击、长按、选中、禁用、内建 chevron、自定义圆角与文字样式 |
+| `McListTile` | 列表行：标题 + 副标题 + leading / trailing，支持内置水波反馈、点击、长按、选中、禁用、内建 chevron、自定义圆角与文字样式 |
 | `McStatChip` | 图标 + 文字统计 chip（点赞数、浏览数等） |
 
 ```dart
@@ -209,6 +209,23 @@ McCard.grouped(
     ],
   ),
 );
+```
+
+### McListTile 水波反馈（v0.5.5）
+
+设置 `onTap` 或 `onLongPress` 后自动显示水波反馈，无需额外包裹 `InkWell`。
+可直接放入 `CupertinoApp` 或不透明卡片，水波按行的平滑圆角裁剪。
+在分组卡片内将行圆角设为零，由外层卡片统一裁剪：
+
+```dart
+McCard.grouped(
+  child: McListTile(
+    title: const Text('设置'),
+    borderRadius: BorderRadius.zero,
+    showChevron: true,
+    onTap: openSettings,
+  ),
+)
 ```
 
 ### 状态 — `McEmpty`

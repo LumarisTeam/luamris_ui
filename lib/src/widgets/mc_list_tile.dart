@@ -10,7 +10,8 @@ import '../theme/mc_smooth_corners.dart';
 ///
 /// Supports the full iOS-style row API: selection fill, disabled state, a
 /// built-in chevron, long-press, custom corner radius, and custom text
-/// styles. Place rows inside [McCard.grouped] to build inset-grouped lists.
+/// styles. Interactive rows provide a clipped ink ripple on tap and long-press.
+/// Place rows inside [McCard.grouped] to build inset-grouped lists.
 class McListTile extends StatelessWidget {
   const McListTile({
     super.key,
@@ -100,62 +101,68 @@ class McListTile extends StatelessWidget {
     final resolvedRadius = McSmoothCorners.resolve(context, borderRadius);
     final shape = McSmoothCorners.shape(borderRadius);
 
-    final content = DecoratedBox(
-      decoration: ShapeDecoration(
-        color: selected
-            ? (selectedBackgroundColor ?? m.selectionFill)
-            : Colors.transparent,
-        shape: shape,
-      ),
-      child: Padding(
-        padding: effectivePadding,
-        child: Row(
-          children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
+    final backgroundColor = selected
+        ? (selectedBackgroundColor ?? m.selectionFill)
+        : Colors.transparent;
+
+    final content = Padding(
+      padding: effectivePadding,
+      child: Row(
+        children: [
+          if (leading != null) ...[leading!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DefaultTextStyle.merge(
+                  style: effectiveTitleStyle,
+                  child: title,
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
                   DefaultTextStyle.merge(
-                    style: effectiveTitleStyle,
-                    child: title,
+                    style: effectiveSubtitleStyle,
+                    child: subtitle!,
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    DefaultTextStyle.merge(
-                      style: effectiveSubtitleStyle,
-                      child: subtitle!,
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
-            if (effectiveTrailing != null) ...[
-              const SizedBox(width: 12),
-              effectiveTrailing,
-            ],
+          ),
+          if (effectiveTrailing != null) ...[
+            const SizedBox(width: 12),
+            effectiveTrailing,
           ],
-        ),
+        ],
       ),
     );
 
-    final clipped = McSmoothCorners.clip(
-      borderRadius: resolvedRadius,
-      child: content,
-    );
+    if (onTap == null && onLongPress == null) {
+      return McSmoothCorners.clip(
+        borderRadius: resolvedRadius,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(color: backgroundColor, shape: shape),
+          child: content,
+        ),
+      );
+    }
 
-    if (onTap == null && onLongPress == null) return clipped;
-
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      minimumSize: Size.zero,
-      pressedOpacity: 0.94,
-      foregroundColor: enabled ? m.foreground : m.tertiaryLabel,
-      borderRadius: resolvedRadius,
-      onPressed: enabled ? onTap : null,
-      onLongPress: enabled ? onLongPress : null,
-      child: clipped,
+    // Paint the selection below the ink so selected rows keep a visible ripple.
+    // A local Material also supports use inside CupertinoApp and opaque cards.
+    return Material(
+      color: backgroundColor,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: shape,
+        splashFactory: InkRipple.splashFactory,
+        splashColor: m.selectionFill,
+        highlightColor: m.selectionFill,
+        hoverColor: m.cardOverlay,
+        onTap: enabled ? onTap : null,
+        onLongPress: enabled ? onLongPress : null,
+        child: content,
+      ),
     );
   }
 }

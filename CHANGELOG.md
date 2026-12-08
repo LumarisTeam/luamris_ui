@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.5
+
+### Changed
+
+- `McListTile` 的可点击行改为内置水波反馈，支持点击、长按及亮暗主题。
+- 水波按平滑圆角裁剪，选中背景绘制在水波下方；在 `CupertinoApp` 和不透明卡片中也可直接使用。
+- 保持现有构造参数兼容，禁用状态与尾部独立控件的交互不变。
+- `McAppBar` 的自动返回按钮使用 Cupertino 返回箭头。
+
+### Migration
+
+- 移除调用方额外包裹的 `InkWell` / 点击代理，直接使用 `McListTile.onTap` 与 `onLongPress`，避免重复反馈。
+- 分组列表使用 `McCard.grouped`，并为行设置 `borderRadius: BorderRadius.zero`，由卡片统一裁剪外侧圆角。
+
 ## 0.5.4
 
 ### Fixed
