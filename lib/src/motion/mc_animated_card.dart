@@ -28,7 +28,7 @@ class McAnimatedCard extends StatelessWidget {
     return McMotionEntrance(
       duration: duration ?? McMotion.standard,
       delay: delay ?? Duration.zero,
-      curve: curve ?? McMotion.easeOut,
+      curve: curve ?? McMotion.curveE,
       offset: const Offset(0, McMotion.cardSlideOffset),
       child: child,
     );
@@ -101,7 +101,7 @@ class _McHoverCardState extends State<McHoverCard> {
             ? const Offset(0, -0.005)
             : Offset.zero,
         duration: reduced ? Duration.zero : McMotion.fast,
-        curve: McMotion.easeOut,
+        curve: McMotion.curveE,
         child: McAnimatedButton(onTap: widget.onTap, child: widget.child),
       ),
     );

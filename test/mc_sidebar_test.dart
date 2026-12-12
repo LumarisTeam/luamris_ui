@@ -22,9 +22,19 @@ Widget _wrap(Widget child, {bool dark = false}) => MaterialApp(
 Finder _row(String label) =>
     find.ancestor(of: find.text(label), matching: find.byType(Container)).first;
 
-Color? _fill(WidgetTester tester, String label) =>
-    (tester.widget<Container>(_row(label)).decoration! as ShapeDecoration)
-        .color;
+/// The selection frame is a single sliding box; a row is "filled" when the
+/// frame currently covers its centre.
+Color? _fill(WidgetTester tester, String label) {
+  final frame = find.byWidgetPredicate(
+    (w) => w is Container && w.decoration is ShapeDecoration,
+  );
+  if (frame.evaluate().isEmpty) return Colors.transparent;
+  final rect = tester.getRect(frame.first);
+  final center = tester.getCenter(_row(label));
+  if (!rect.contains(center)) return Colors.transparent;
+  return (tester.widget<Container>(frame.first).decoration! as ShapeDecoration)
+      .color;
+}
 
 void main() {
   testWidgets(

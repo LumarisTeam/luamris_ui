@@ -1,8 +1,8 @@
 import 'dart:ui';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/mc_animated_button.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
@@ -149,13 +149,14 @@ class McCard extends StatelessWidget {
     final sized = SizedBox(width: double.infinity, child: card);
     final Widget result = onPressed == null
         ? sized
-        : CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: Size.zero,
-            pressedOpacity: 0.92,
-            foregroundColor: m.cardForeground,
-            onPressed: onPressed,
-            child: sized,
+        : McAnimatedButton(
+            onTap: onPressed,
+            scaleOnPress: 0.985,
+            opacityOnPress: 0.92,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: m.cardForeground),
+              child: sized,
+            ),
           );
 
     return margin == null ? result : Padding(padding: margin!, child: result);

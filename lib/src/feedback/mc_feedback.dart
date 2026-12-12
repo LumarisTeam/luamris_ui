@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import 'mc_dialog.dart';
 
@@ -100,8 +102,14 @@ abstract final class McFeedback {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
-    final entry = OverlayEntry(
+    final done = Completer<void>();
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
       builder: (context) => _McFeedbackToast(
+        onDismissed: () {
+          if (entry.mounted) entry.remove();
+          if (!done.isCompleted) done.complete();
+        },
         message: message,
         title: hasTitle ? title.trim() : null,
         icon: icon,
@@ -111,15 +119,15 @@ abstract final class McFeedback {
     );
 
     overlay.insert(entry);
-    await Future<void>.delayed(const Duration(seconds: 3));
-    entry.remove();
+    await done.future;
   }
 }
 
 // ── private implementation widgets ──────────────────────────────────────
 
-class _McFeedbackToast extends StatelessWidget {
+class _McFeedbackToast extends StatefulWidget {
   const _McFeedbackToast({
+    required this.onDismissed,
     required this.message,
     required this.icon,
     required this.tint,
@@ -132,72 +140,139 @@ class _McFeedbackToast extends StatelessWidget {
   final IconData icon;
   final Color tint;
   final double bottomOffset;
+  final VoidCallback onDismissed;
+
+  @override
+  State<_McFeedbackToast> createState() => _McFeedbackToastState();
+}
+
+class _McFeedbackToastState extends State<_McFeedbackToast>
+    with SingleTickerProviderStateMixin {
+  static const _visible = Duration(seconds: 3);
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 150),
+    reverseDuration: const Duration(milliseconds: 110),
+  );
+  Timer? _timer;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final reduced = McMotion.reduceMotionOf(context);
+    if (reduced) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+    _timer = Timer(_visible, () {
+      if (!mounted) return;
+      if (reduced) {
+        widget.onDismissed();
+      } else {
+        _controller.reverse().whenComplete(() {
+          if (mounted) widget.onDismissed();
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String get message => widget.message;
+  String? get title => widget.title;
+  IconData get icon => widget.icon;
+  Color get tint => widget.tint;
 
   @override
   Widget build(BuildContext context) {
     final m = context.mc;
+    final animation = CurvedAnimation(
+      parent: _controller,
+      curve: McMotion.curveE,
+      reverseCurve: McMotion.curveX,
+    );
 
     return Positioned(
       left: 20,
       right: 20,
-      bottom: bottomOffset,
-      child: IgnorePointer(
-        child: SafeArea(
-          top: false,
-          child: Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(m.radiusLg),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xE61C1C1E),
-                    borderRadius: BorderRadius.circular(m.radiusLg),
-                    border: Border.all(color: const Color(0x1AFFFFFF)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(icon, color: tint, size: 20),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (title != null) ...[
-                                Text(
-                                  title!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFFFFFFF),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.25,
-                                    decoration: TextDecoration.none,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                              ],
-                              Text(
-                                message,
-                                style: const TextStyle(
-                                  color: Color(0xFFFFFFFF),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.35,
-                                  decoration: TextDecoration.none,
-                                ),
-                              ),
-                            ],
-                          ),
+      bottom: widget.bottomOffset,
+      child: FadeTransition(
+        opacity: animation,
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, 6 * (1 - animation.value)),
+            child: child,
+          ),
+          child: IgnorePointer(
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(m.radiusLg),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xE61C1C1E),
+                        borderRadius: BorderRadius.circular(m.radiusLg),
+                        border: Border.all(color: const Color(0x1AFFFFFF)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(icon, color: tint, size: 20),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (title != null) ...[
+                                    Text(
+                                      title!,
+                                      style: const TextStyle(
+                                        color: Color(0xFFFFFFFF),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.25,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                  ],
+                                  Text(
+                                    message,
+                                    style: const TextStyle(
+                                      color: Color(0xFFFFFFFF),
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.35,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

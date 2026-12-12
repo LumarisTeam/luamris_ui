@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 
 const _fontFamily = '.AppleSystemUIFont';
@@ -81,13 +84,22 @@ class McSidebar extends StatelessWidget {
                 physics: const ClampingScrollPhysics(),
                 padding: const EdgeInsets.all(12),
                 children: [
-                  for (var index = 0; index < items.length; index++)
-                    _SidebarItem(
-                      destination: items[index],
-                      selected: selectedIndex == index,
-                      selectionColor: selectionColor,
-                      onTap: () => onItemSelected(index),
+                  _SlidingSelection(
+                    selectedIndex: selectedIndex,
+                    itemHeight: _SidebarItem.height,
+                    color: selectionColor,
+                    child: Column(
+                      children: [
+                        for (var index = 0; index < items.length; index++)
+                          _SidebarItem(
+                            destination: items[index],
+                            selected: selectedIndex == index,
+                            selectionColor: selectionColor,
+                            onTap: () => onItemSelected(index),
+                          ),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
@@ -106,6 +118,8 @@ class _SidebarItem extends StatelessWidget {
     required this.selectionColor,
     required this.onTap,
   });
+
+  static const double height = 34;
 
   final McSidebarDestination destination;
   final bool selected;
@@ -139,14 +153,8 @@ class _SidebarItem extends StatelessWidget {
           child: MouseRegion(
             cursor: SystemMouseCursors.basic,
             child: Container(
-              height: 34,
+              height: height,
               padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 8),
-              decoration: ShapeDecoration(
-                color: selected ? selectionColor : Colors.transparent,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(5)),
-                ),
-              ),
               child: Row(
                 children: [
                   Padding(
@@ -282,6 +290,99 @@ class McSidebarUserTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One selection frame that slides between rows with spring B and is
+/// retargeted from its current position and velocity when the selection
+/// changes mid-flight.
+class _SlidingSelection extends StatefulWidget {
+  const _SlidingSelection({
+    required this.selectedIndex,
+    required this.itemHeight,
+    required this.color,
+    required this.child,
+  });
+
+  final int selectedIndex;
+  final double itemHeight;
+  final Color color;
+  final Widget child;
+
+  @override
+  State<_SlidingSelection> createState() => _SlidingSelectionState();
+}
+
+class _SlidingSelectionState extends State<_SlidingSelection>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _position = AnimationController.unbounded(
+    vsync: this,
+    value: math.max(0, widget.selectedIndex) * widget.itemHeight,
+  );
+
+  @override
+  void didUpdateWidget(covariant _SlidingSelection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedIndex < 0 ||
+        (oldWidget.selectedIndex == widget.selectedIndex &&
+            oldWidget.itemHeight == widget.itemHeight)) {
+      return;
+    }
+    final target = widget.selectedIndex * widget.itemHeight;
+    // Appearing from "nothing selected": place the frame, then fade in.
+    if (oldWidget.selectedIndex < 0) {
+      _position.value = target;
+      return;
+    }
+    McMotion.springTo(
+      _position,
+      target,
+      reduceMotion: McMotion.reduceMotionOf(context),
+    );
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = McMotion.reduceMotionOf(context);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: _position,
+            builder: (context, _) => Align(
+              alignment: Alignment.topLeft,
+              child: Transform.translate(
+                offset: Offset(0, _position.value),
+                child: AnimatedOpacity(
+                  opacity: widget.selectedIndex < 0 ? 0 : 1,
+                  duration: reduced
+                      ? Duration.zero
+                      : const Duration(milliseconds: 120),
+                  curve: McMotion.curveE,
+                  child: Container(
+                    height: widget.itemHeight,
+                    width: double.infinity,
+                    decoration: ShapeDecoration(
+                      color: widget.color,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(5)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        widget.child,
+      ],
     );
   }
 }

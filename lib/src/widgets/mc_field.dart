@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
@@ -126,13 +127,21 @@ class _McFieldState extends State<McField> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            DecoratedBox(
-              decoration: ShapeDecoration(
-                color: m.input,
-                shape: McSmoothCorners.shape(
-                  BorderRadius.circular(McRadii.navigation),
-                  side: BorderSide(color: borderColor),
+            TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: borderColor),
+              duration: McMotion.reduceMotionOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 130),
+              curve: McMotion.curveM,
+              builder: (context, color, child) => DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: m.input,
+                  shape: McSmoothCorners.shape(
+                    BorderRadius.circular(McRadii.navigation),
+                    side: BorderSide(color: color ?? borderColor),
+                  ),
                 ),
+                child: child,
               ),
               child: CupertinoTextField(
                 controller: _controller,
@@ -174,20 +183,41 @@ class _McFieldState extends State<McField> {
                 ),
               ),
             ),
-            if (field.hasError) ...[
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(
-                  field.errorText ?? '',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: m.destructive,
-                  ),
-                ),
-              ),
-            ],
+            AnimatedSize(
+              duration: McMotion.reduceMotionOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 150),
+              curve: McMotion.curveE,
+              alignment: Alignment.topLeft,
+              child: !field.hasError
+                  ? const SizedBox(width: double.infinity)
+                  : TweenAnimationBuilder<double>(
+                      tween: Tween(
+                        begin: McMotion.reduceMotionOf(context) ? 1 : 0,
+                        end: 1,
+                      ),
+                      duration: const Duration(milliseconds: 150),
+                      curve: McMotion.curveE,
+                      builder: (context, t, child) => Opacity(
+                        opacity: t.clamp(0.0, 1.0),
+                        child: Transform.translate(
+                          offset: Offset(0, 6 * (1 - t)),
+                          child: child,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 4, top: 6),
+                        child: Text(
+                          field.errorText ?? '',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: m.destructive,
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
           ],
         );
       },

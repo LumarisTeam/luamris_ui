@@ -582,19 +582,26 @@ class _SheetCloseButtonState extends State<_SheetCloseButton> {
           onTapUp: (_) => _setPressed(false),
           onTapCancel: () => _setPressed(false),
           onTap: widget.onPressed,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 110),
-            curve: Curves.easeOut,
-            width: _size,
-            height: _size,
-            decoration: ShapeDecoration(
-              color: _pressed ? m.borderStrong : m.surfaceSunken,
-              shape: const CircleBorder(),
-            ),
-            child: Icon(
-              CupertinoIcons.xmark,
-              size: 16,
-              color: m.secondaryLabel,
+          child: AnimatedScale(
+            scale: _pressed ? 0.94 : 1,
+            duration: McMotion.reduceMotionOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 75),
+            curve: McMotion.curveE,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 110),
+              curve: McMotion.curveM,
+              width: _size,
+              height: _size,
+              decoration: ShapeDecoration(
+                color: _pressed ? m.borderStrong : m.surfaceSunken,
+                shape: const CircleBorder(),
+              ),
+              child: Icon(
+                CupertinoIcons.xmark,
+                size: 16,
+                color: m.secondaryLabel,
+              ),
             ),
           ),
         ),

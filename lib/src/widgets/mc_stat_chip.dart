@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../motion/mc_rolling_text.dart';
 import '../theme/mc_context.dart';
 
 /// An icon + label pill used for displaying stats (likes, views, etc.).
@@ -33,7 +34,7 @@ class McStatChip extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: resolvedIcon),
           const SizedBox(width: 6),
-          Text(
+          McRollingText(
             label,
             style: TextStyle(
               fontSize: 13,

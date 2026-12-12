@@ -30,6 +30,7 @@ export 'src/motion/mc_motion_entrance.dart';
 export 'src/motion/mc_animated_button.dart';
 export 'src/motion/mc_animated_card.dart';
 export 'src/motion/mc_animated_list_item.dart';
+export 'src/motion/mc_rolling_text.dart';
 export 'src/motion/mc_skeleton.dart';
 
 // Navigation

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/mc_animated_button.dart';
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 
 /// A command in a toolbar pull-down or overflow menu.
@@ -535,9 +536,12 @@ Future<void> _showToolBarMenu(
     barrierDismissible: true,
     barrierLabel: label,
     barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 100),
-    pageBuilder: (context, _, _) =>
-        themes.wrap(_ToolBarMenu(anchor: anchor, items: items)),
+    transitionDuration: McMotion.reduceMotionOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 170),
+    pageBuilder: (context, animation, _) => themes.wrap(
+      _ToolBarMenu(anchor: anchor, items: items, animation: animation),
+    ),
   );
   // Invoke after the popup is removed, so callbacks can safely navigate.
   if (index != null && context.mounted && items[index]._enabled) {
@@ -546,7 +550,12 @@ Future<void> _showToolBarMenu(
 }
 
 class _ToolBarMenu extends StatefulWidget {
-  const _ToolBarMenu({required this.anchor, required this.items});
+  const _ToolBarMenu({
+    required this.anchor,
+    required this.items,
+    required this.animation,
+  });
+  final Animation<double> animation;
   final Rect anchor;
   final List<McToolBarMenuItem> items;
 
@@ -645,40 +654,93 @@ class _ToolBarMenuState extends State<_ToolBarMenu> {
                     color: m.foreground,
                     decoration: TextDecoration.none,
                   ),
-                  child: Container(
-                    constraints: BoxConstraints(maxHeight: maxHeight),
-                    decoration: BoxDecoration(
-                      color: m.card,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: m.separator, width: 0.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: m.shadowColor,
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                  child: _MenuReveal(
+                    animation: widget.animation,
+                    alignment: Alignment(
+                      width <= 0
+                          ? 0
+                          : (((widget.anchor.center.dx - left) / width).clamp(
+                                      0.0,
+                                      1.0,
+                                    ) *
+                                    2 -
+                                1),
+                      openBelow ? -1 : 1,
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(4),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < widget.items.length; i++)
-                            _ToolBarMenuRow(
-                              item: widget.items[i],
-                              focusNode: _nodes[i],
-                              autofocus: i == firstEnabled,
-                              onSelected: () => Navigator.of(context).pop(i),
-                            ),
+                    shift: openBelow ? -4 : 4,
+                    child: Container(
+                      constraints: BoxConstraints(maxHeight: maxHeight),
+                      decoration: BoxDecoration(
+                        color: m.card,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: m.separator, width: 0.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: m.shadowColor,
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
                         ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < widget.items.length; i++)
+                              _ToolBarMenuRow(
+                                item: widget.items[i],
+                                focusNode: _nodes[i],
+                                autofocus: i == firstEnabled,
+                                onSelected: () => Navigator.of(context).pop(i),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuReveal extends StatelessWidget {
+  const _MenuReveal({
+    required this.animation,
+    required this.alignment,
+    required this.shift,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final Alignment alignment;
+  final double shift;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: McMotion.curveE,
+      reverseCurve: McMotion.curveX,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: AnimatedBuilder(
+        animation: curved,
+        child: child,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, shift * (1 - curved.value)),
+          child: Transform.scale(
+            scale: 0.94 + 0.06 * curved.value,
+            alignment: alignment,
+            child: child,
           ),
         ),
       ),

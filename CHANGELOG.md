@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- 按 flutter-interaction-motion 规范统一交互动效。`McMotion` 新增曲线 `curveE` / `curveX` / `curveM`、弹簧 `springA` / `springB` / `springC` / `springD` / `springF`，以及可保留当前值与速度的 `McMotion.springTo`。
+- `McPopoverMenu`：以触发器中心在菜单近边的投影为缩放原点，面板用弹簧 B 缩放 0.94→1 并位移 4 px，行按 22 ms 错开模糊淡入，退出走 X 曲线 110 ms；中途关闭再打开从当前位置继续。
+- `McMenu`、`McToolBar` 弹出菜单、`showMcDialog` 系列：进入 E 170 ms，退出 X 110 ms；工具栏菜单沿锚点缩放。**默认动画曲线与时长有变化**，调用方参数保持不变。
+- `McAnimatedButton`（含 `McInteractiveCard`、`McHoverCard`、可点击 `McCard`）：按压缩放改用弹簧 A，可中断；`McCard.onPressed` 不再使用 `CupertinoButton`，按压为缩放 0.985 加透明度 0.92。
+- `McSidebar`：选中框改为单个滑动框，用弹簧 B 移动，快速切换时从当前位置继续。
+- `McAnimatedListItem` 系列与 `McAnimatedCard` 默认曲线改为 E。
+- `McField`：边框色 M 130 ms 过渡，错误文案以 Y 6→0 淡入并展开高度。
+- `McFeedback` toast：进入 Y 6→0 淡入 150 ms，3 秒后 X 110 ms 淡出再移除。
+- `McBadge`：背景与文字色 M 130 ms 过渡；`McBottomSheet` 关闭按钮按压缩放。
+
+### Added
+
+- `McRollingText`：仅滚动变化的字符，数值按增减方向滚动；`McStatChip` 的数字已使用它。
+
+### Fixed
+
+- `McAnimatedButton`：点击后页面被销毁时不再在回调后访问已失效的上下文。
+
+### Migration
+
+- 依赖 `McAnimatedButton` 内部 `AnimatedScale` 的测试需改为读取 `Transform` 的缩放。
+- 依赖 `McSidebar` 每行 `Container.decoration` 判断选中色的测试，需改为检查滑动选中框的位置与颜色。
+- 开启系统“减少动态效果”时，上述动效直接显示终态。
+
 ## 0.5.5
 
 ### Changed

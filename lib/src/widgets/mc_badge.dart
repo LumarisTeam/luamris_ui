@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 
 // =============================================================================
@@ -32,36 +33,28 @@ class McBadge extends StatelessWidget {
   }) : _tint = null;
 
   /// Neutral / default tint.
-  const McBadge.neutral({
-    super.key,
-    required this.child,
-  }) : _tint = _McBadgeTint.neutral,
-       backgroundColor = null,
-       foregroundColor = null;
+  const McBadge.neutral({super.key, required this.child})
+    : _tint = _McBadgeTint.neutral,
+      backgroundColor = null,
+      foregroundColor = null;
 
   /// Success tint (green).
-  const McBadge.success({
-    super.key,
-    required this.child,
-  }) : _tint = _McBadgeTint.success,
-       backgroundColor = null,
-       foregroundColor = null;
+  const McBadge.success({super.key, required this.child})
+    : _tint = _McBadgeTint.success,
+      backgroundColor = null,
+      foregroundColor = null;
 
   /// Warning tint (orange).
-  const McBadge.warning({
-    super.key,
-    required this.child,
-  }) : _tint = _McBadgeTint.warning,
-       backgroundColor = null,
-       foregroundColor = null;
+  const McBadge.warning({super.key, required this.child})
+    : _tint = _McBadgeTint.warning,
+      backgroundColor = null,
+      foregroundColor = null;
 
   /// Error tint (red).
-  const McBadge.error({
-    super.key,
-    required this.child,
-  }) : _tint = _McBadgeTint.error,
-       backgroundColor = null,
-       foregroundColor = null;
+  const McBadge.error({super.key, required this.child})
+    : _tint = _McBadgeTint.error,
+      backgroundColor = null,
+      foregroundColor = null;
 
   @override
   Widget build(BuildContext context) {
@@ -72,21 +65,22 @@ class McBadge extends StatelessWidget {
       _McBadgeTint.success => (m.successSoft, m.success),
       _McBadgeTint.warning => (m.warningSoft, m.warning),
       _McBadgeTint.error => (m.dangerSoft, m.destructive),
-      null => (
-          backgroundColor ?? m.secondary,
-          foregroundColor ?? m.foreground,
-        ),
+      null => (backgroundColor ?? m.secondary, foregroundColor ?? m.foreground),
     };
 
-    return Container(
+    final reduced = McMotion.reduceMotionOf(context);
+    final duration = reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 130);
+    return AnimatedContainer(
+      duration: duration,
+      curve: McMotion.curveM,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: m.pillDecoration(background: bg),
-      child: DefaultTextStyle(
-        style: TextStyle(
-          color: fg,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
+      child: AnimatedDefaultTextStyle(
+        duration: duration,
+        curve: McMotion.curveM,
+        style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
         child: child,
       ),
     );
