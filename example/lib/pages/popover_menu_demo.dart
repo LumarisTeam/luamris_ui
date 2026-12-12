@@ -110,6 +110,52 @@ class _PopoverMenuDemoState extends State<PopoverMenuDemo> {
           ),
 
           const SizedBox(height: 28),
+          _sectionTitle('锚点缩放与逐项入场', m),
+          const SizedBox(height: 10),
+          Text(
+            '菜单以触发器中心在近边的投影为缩放原点，以弹簧 B 缩放 0.94→1 并位移 4 px，行按 22 ms 错开模糊淡入。',
+            style: m.textMuted,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final entry in const [
+                ('左对齐', McPopoverMenuAlignment.start),
+                ('居中', McPopoverMenuAlignment.center),
+                ('右对齐', McPopoverMenuAlignment.end),
+              ])
+                McPopoverMenu<String>(
+                  width: 184,
+                  alignment: entry.$2,
+                  items: const [
+                    McPopoverMenuItem(
+                      value: 'root',
+                      label: '项目根目录',
+                      icon: CupertinoIcons.folder,
+                    ),
+                    McPopoverMenuItem(
+                      value: 'src',
+                      label: 'lib / src',
+                      icon: CupertinoIcons.folder_open,
+                    ),
+                    McPopoverMenuItem(
+                      value: 'widgets',
+                      label: 'widgets',
+                      icon: CupertinoIcons.doc_text,
+                    ),
+                  ],
+                  onSelected: (value) =>
+                      McFeedback.showInfo(context, message: '跳转到 $value'),
+                  child: _ActionTrigger(
+                    icon: CupertinoIcons.ellipsis,
+                    label: entry.$1,
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 28),
           _sectionTitle('自动避让', m),
           const SizedBox(height: 10),
           Text(
@@ -149,10 +195,17 @@ class _DropdownTrigger extends StatelessWidget {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
-          Icon(
-            open ? CupertinoIcons.chevron_up : CupertinoIcons.chevron_down,
-            size: 16,
-            color: m.secondaryLabel,
+          AnimatedRotation(
+            turns: open ? 0.5 : 0,
+            duration: McMotion.reduceMotionOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            curve: McMotion.curveM,
+            child: Icon(
+              CupertinoIcons.chevron_down,
+              size: 16,
+              color: m.secondaryLabel,
+            ),
           ),
         ],
       ),

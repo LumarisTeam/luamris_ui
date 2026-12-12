@@ -1,8 +1,17 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 
-class BadgesDemo extends StatelessWidget {
+class BadgesDemo extends StatefulWidget {
   const BadgesDemo({super.key});
+
+  @override
+  State<BadgesDemo> createState() => _BadgesDemoState();
+}
+
+class _BadgesDemoState extends State<BadgesDemo> {
+  int _statusIndex = 0;
+  int _likes = 1234;
+  int _comments = 567;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +42,25 @@ class BadgesDemo extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 20),
+                Text('状态切换（M 130 ms 色彩过渡）', style: m.textMuted),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    switch (_statusIndex) {
+                      1 => const McBadge.success(child: Text('已完成')),
+                      2 => const McBadge.warning(child: Text('待处理')),
+                      3 => const McBadge.error(child: Text('已取消')),
+                      _ => const McBadge.neutral(child: Text('默认')),
+                    },
+                    const SizedBox(width: 12),
+                    McButton.secondary(
+                      onPressed: () =>
+                          setState(() => _statusIndex = (_statusIndex + 1) % 4),
+                      child: const Text('切换状态'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
                 Text('自定义颜色', style: m.textMuted),
                 const SizedBox(height: 12),
                 Wrap(
@@ -56,22 +84,51 @@ class BadgesDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('McStatChip 统计芯片', m),
+          _sectionTitle('McStatChip 统计芯片（数字滚动）', m),
           const SizedBox(height: 10),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('适合展示点赞、浏览、评论等数据', style: m.textMuted),
+                Text('点击按钮观察 McRollingText 仅滚动变化的数字位', style: m.textMuted),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    McStatChip(icon: CupertinoIcons.heart_fill, label: '1,234'),
-                    McStatChip(icon: CupertinoIcons.chat_bubble_fill, label: '567'),
-                    McStatChip(icon: CupertinoIcons.eye_fill, label: '8.9k'),
-                    McStatChip(icon: CupertinoIcons.share, label: '46'),
+                    McStatChip(
+                      icon: CupertinoIcons.heart_fill,
+                      label: '$_likes',
+                      iconColor: m.hot,
+                    ),
+                    McStatChip(
+                      icon: CupertinoIcons.chat_bubble_fill,
+                      label: '$_comments',
+                    ),
+                    const McStatChip(
+                      icon: CupertinoIcons.eye_fill,
+                      label: '8.9k',
+                    ),
+                    const McStatChip(icon: CupertinoIcons.share, label: '46'),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    McButton.secondary(
+                      onPressed: () => setState(() => _likes--),
+                      child: const Text('点赞 -1'),
+                    ),
+                    McButton.primary(
+                      onPressed: () => setState(() => _likes++),
+                      child: const Text('点赞 +1'),
+                    ),
+                    McButton.secondary(
+                      onPressed: () => setState(() => _comments += 10),
+                      child: const Text('评论 +10'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 20),

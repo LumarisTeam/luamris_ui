@@ -15,6 +15,7 @@ import 'responsive_demo.dart';
 import 'sidebar_demo.dart';
 import 'toolbar_demo.dart';
 import 'skeleton_demo.dart';
+import 'motion_demo.dart';
 
 typedef _DemoEntry = ({
   IconData icon,
@@ -76,6 +77,12 @@ class _HomePageState extends State<HomePage> {
           title: '骨架屏 McSkeleton',
           subtitle: '基础形状 · 列表 · 卡片 · 加载切换',
           page: SkeletonDemo(),
+        ),
+        (
+          icon: CupertinoIcons.sparkles,
+          title: '交互动效 McMotion',
+          subtitle: '弹簧按压 · 滚动数字 · 逐项入场',
+          page: MotionDemo(),
         ),
       ],
     ),
