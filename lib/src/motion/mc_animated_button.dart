@@ -37,20 +37,56 @@ class McAnimatedButton extends StatefulWidget {
   State<McAnimatedButton> createState() => _McAnimatedButtonState();
 }
 
-class _McAnimatedButtonState extends State<McAnimatedButton> {
+class _McAnimatedButtonState extends State<McAnimatedButton>
+    with SingleTickerProviderStateMixin {
+  // Spring A drives the scale; unbounded so release can overshoot slightly
+  // and a new press/release continues from the current value and velocity.
+  late final AnimationController _scale = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
+  bool _reduced = false;
   bool _pressed = false;
   bool _focused = false;
   bool get _interactive =>
       widget.enabled && (widget.onTap != null || widget.onLongPress != null);
 
   void _setPressed(bool value) {
-    if (_pressed != value) setState(() => _pressed = value);
+    if (_pressed == value || !mounted) return;
+    setState(() => _pressed = value);
+    _syncScale(value && _interactive && widget.enableFeedback, _reduced);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = McMotion.reduceMotionOf(context);
+    if (_reduced) _scale.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  void _syncScale(bool pressed, bool reduced) {
+    final target = pressed && !reduced ? widget.scaleOnPress : 1.0;
+    McMotion.springTo(
+      _scale,
+      target,
+      spring: McMotion.springA,
+      reduceMotion: reduced || widget.duration == Duration.zero,
+    );
   }
 
   @override
   void didUpdateWidget(McAnimatedButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_interactive || !widget.enableFeedback) _pressed = false;
+    if (!_interactive || !widget.enableFeedback) {
+      _pressed = false;
+      _syncScale(false, _reduced);
+    }
   }
 
   @override
@@ -95,10 +131,10 @@ class _McAnimatedButtonState extends State<McAnimatedButton> {
                   widget.onLongPress?.call();
                 }
               : null,
-          child: AnimatedScale(
-            scale: pressed && !reduced ? widget.scaleOnPress : 1,
-            duration: duration,
-            curve: McMotion.easeOut,
+          child: AnimatedBuilder(
+            animation: _scale,
+            builder: (context, child) =>
+                Transform.scale(scale: _scale.value, child: child),
             child: AnimatedOpacity(
               opacity: !widget.enabled
                   ? McMotion.disabledOpacity

@@ -49,7 +49,7 @@ class McAnimatedListItem extends StatelessWidget {
       child: McMotionEntrance(
         duration: duration ?? McMotion.listItemDuration,
         delay: delay ?? McMotion.getListItemDelay(index),
-        curve: curve ?? McMotion.easeOut,
+        curve: curve ?? McMotion.curveE,
         offset: Offset(0, slideOffset ?? McMotion.slideOffset),
         initialScale: 1,
         child: child,
@@ -81,7 +81,7 @@ class McAnimatedListItemSlideLeft extends StatelessWidget {
       child: McMotionEntrance(
         duration: duration ?? McMotion.listItemDuration,
         delay: delay ?? McMotion.getListItemDelay(index),
-        curve: curve ?? McMotion.easeOut,
+        curve: curve ?? McMotion.curveE,
         offset: Offset(
           (Directionality.of(context) == TextDirection.rtl ? 1 : -1) *
               McMotion.slideOffset,
@@ -117,7 +117,7 @@ class McAnimatedListItemScale extends StatelessWidget {
       child: McMotionEntrance(
         duration: duration ?? McMotion.listItemDuration,
         delay: delay ?? McMotion.getListItemDelay(index),
-        curve: curve ?? McMotion.easeOut,
+        curve: curve ?? McMotion.curveE,
         offset: Offset.zero,
         initialScale: 0.98,
         child: child,

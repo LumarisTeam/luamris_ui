@@ -20,6 +20,18 @@ Finder inside(Type type, Type descendant) => find.descendant(
 double entranceOpacity(WidgetTester tester) =>
     tester.widget<Opacity>(inside(McAnimatedCard, Opacity).first).opacity;
 
+double buttonScale(WidgetTester tester) => tester
+    .widget<Transform>(
+      find
+          .ancestor(
+            of: find.byType(AnimatedOpacity),
+            matching: find.byType(Transform),
+          )
+          .last,
+    )
+    .transform
+    .storage[0];
+
 void main() {
   group('McMotion', () {
     test('should provide expected tokens and delay cap', () {
@@ -151,13 +163,11 @@ void main() {
         tester.getCenter(find.byType(McAnimatedButton)),
       );
       await tester.pump(const Duration(milliseconds: 150));
-      expect(
-        tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale,
-        0.98,
-      );
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(buttonScale(tester), closeTo(0.98, 0.01));
       await gesture.cancel();
       await tester.pumpAndSettle();
-      expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+      expect(buttonScale(tester), closeTo(1, 0.001));
     });
 
     testWidgets('should_keep_feedback_without_scale_when_motion_reduced', (
@@ -177,7 +187,7 @@ void main() {
         tester.getCenter(find.byType(McAnimatedButton)),
       );
       await tester.pump(const Duration(milliseconds: 150));
-      expect(tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale, 1);
+      expect(buttonScale(tester), closeTo(1, 0.001));
       expect(
         tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
         0.88,
