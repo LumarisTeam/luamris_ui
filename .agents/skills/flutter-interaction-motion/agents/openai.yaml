@@ -1,0 +1,4 @@
+interface:
+  display_name: "Flutter 组件交互动效"
+  short_description: "拆解组件交互动作，为 Flutter 配置时长、缓动曲线、弹簧刚度和阻尼"
+  default_prompt: "使用 $flutter-interaction-motion 为当前 Flutter 组件设计动效，列出每个动作的时序和参数并验证中断行为。"
