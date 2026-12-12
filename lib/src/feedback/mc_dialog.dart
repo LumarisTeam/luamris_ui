@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../widgets/mc_field.dart';
@@ -60,7 +61,7 @@ Future<T?> showMcDialog<T>({
   bool barrierDismissible = true,
   double width = 320,
 }) {
-  return showCupertinoDialog<T>(
+  return _showMotionDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) {
@@ -139,7 +140,7 @@ Future<String?> showMcInputDialog({
   TextInputAction? textInputAction,
   bool barrierDismissible = false,
 }) {
-  return showCupertinoDialog<String>(
+  return _showMotionDialog<String>(
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (_) => _McInputDialog(
@@ -153,6 +154,43 @@ Future<String?> showMcInputDialog({
       keyboardType: keyboardType,
       textInputAction: textInputAction,
     ),
+  );
+}
+
+/// Dialog route with the library's motion: the surface scales 0.96 → 1 from
+/// the centre while fading in (E, 170 ms) and leaves with X in 110 ms.
+/// Reverses from the current value, so a dismissal during entry is smooth.
+Future<T?> _showMotionDialog<T>({
+  required BuildContext context,
+  required bool barrierDismissible,
+  required WidgetBuilder builder,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: CupertinoDynamicColor.resolve(
+      kCupertinoModalBarrierColor,
+      context,
+    ),
+    transitionDuration: McMotion.reduceMotionOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 170),
+    pageBuilder: (dialogContext, _, _) => builder(dialogContext),
+    transitionBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: McMotion.curveE,
+        reverseCurve: McMotion.curveX,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
+          child: child,
+        ),
+      );
+    },
   );
 }
 

@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
@@ -68,6 +69,14 @@ class McMenu<T> extends StatelessWidget {
       padding: EdgeInsets.zero,
       splashRadius: 18,
       position: PopupMenuPosition.under,
+      popUpAnimationStyle: McMotion.reduceMotionOf(context)
+          ? AnimationStyle.noAnimation
+          : AnimationStyle(
+              curve: McMotion.curveE,
+              duration: const Duration(milliseconds: 170),
+              reverseCurve: McMotion.curveX,
+              reverseDuration: const Duration(milliseconds: 110),
+            ),
       offset: const Offset(0, 10),
       color: m.card.withValues(alpha: 0.96),
       surfaceTintColor: Colors.transparent,

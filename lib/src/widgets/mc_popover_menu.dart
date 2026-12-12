@@ -189,13 +189,9 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
   static const double _screenMargin = 8;
 
   /// Spring B (m=1, k=800, c=48): geometry of the panel (scale + offset).
-  static const SpringDescription _spring = SpringDescription(
-    mass: 1,
-    stiffness: 800,
-    damping: 48,
-  );
-  static const Curve _exitCurve = Cubic(0.4, 0, 1, 1);
-  static const Curve _rowCurve = Cubic(0.16, 1, 0.3, 1);
+  static const SpringDescription _spring = McMotion.springB;
+  static const Curve _exitCurve = McMotion.curveX;
+  static const Curve _rowCurve = McMotion.curveE;
   static const int _rowStaggerMs = 22;
   static const int _rowDurationMs = 120;
   static const int _rowStaggerMaxRows = 8;

@@ -1,3 +1,4 @@
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shared motion tokens for the Luamris design system.
@@ -59,6 +60,72 @@ abstract final class McMotion {
 
   /// Smooth ease-out, for continuously changing animations.
   static const Curve smooth = Curves.easeOutQuart;
+
+  // ── Interaction-motion curves (flutter-interaction-motion) ────────────────
+
+  /// E — entrances, short travel. `Cubic(0.16, 1, 0.3, 1)`.
+  static const Curve curveE = Cubic(0.16, 1, 0.3, 1);
+
+  /// X — exits and retractions. `Cubic(0.4, 0, 1, 1)`.
+  static const Curve curveX = Cubic(0.4, 0, 1, 1);
+
+  /// M — colour, path and rest-to-rest movement. `Cubic(0.4, 0, 0.2, 1)`.
+  static const Curve curveM = Cubic(0.4, 0, 0.2, 1);
+
+  // ── Springs (mass 1) ──────────────────────────────────────────────────────
+
+  /// A — focus frame, lift, snap-back (~126 ms).
+  static const SpringDescription springA = SpringDescription(
+    mass: 1,
+    stiffness: 1200,
+    damping: 60,
+  );
+
+  /// B — sliders, menus, indicators (~148 ms).
+  static const SpringDescription springB = SpringDescription(
+    mass: 1,
+    stiffness: 800,
+    damping: 48,
+  );
+
+  /// C — height, row displacement, text reflow (~208 ms).
+  static const SpringDescription springC = SpringDescription(
+    mass: 1,
+    stiffness: 500,
+    damping: 40,
+  );
+
+  /// D — small icons and check emphasis (~242 ms, ~7% overshoot).
+  static const SpringDescription springD = SpringDescription(
+    mass: 1,
+    stiffness: 620,
+    damping: 32,
+  );
+
+  /// F — large cards and cross-container moves (~277 ms).
+  static const SpringDescription springF = SpringDescription(
+    mass: 1,
+    stiffness: 360,
+    damping: 36,
+  );
+
+  /// Retargets [controller] (ideally [AnimationController.unbounded]) to
+  /// [target] with [spring], keeping its current value and velocity so an
+  /// interrupted animation never restarts from zero.
+  static void springTo(
+    AnimationController controller,
+    double target, {
+    SpringDescription spring = springB,
+    bool reduceMotion = false,
+  }) {
+    if (reduceMotion) {
+      controller.value = target;
+      return;
+    }
+    controller.animateWith(
+      SpringSimulation(spring, controller.value, target, controller.velocity),
+    );
+  }
 
   // ── List entrance ─────────────────────────────────────────────────────────
 
