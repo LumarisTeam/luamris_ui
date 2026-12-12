@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -184,8 +185,24 @@ class McPopoverMenu<T> extends StatefulWidget {
 }
 
 class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const double _screenMargin = 8;
+
+  /// Spring B (m=1, k=800, c=48): geometry of the panel (scale + offset).
+  static const SpringDescription _spring = SpringDescription(
+    mass: 1,
+    stiffness: 800,
+    damping: 48,
+  );
+  static const Curve _exitCurve = Cubic(0.4, 0, 1, 1);
+  static const Curve _rowCurve = Cubic(0.16, 1, 0.3, 1);
+  static const int _rowStaggerMs = 22;
+  static const int _rowDurationMs = 120;
+  static const int _rowStaggerMaxRows = 8;
+  static const Duration _exitDuration = Duration(milliseconds: 110);
+  static const double _closedSpring = 0.5; // scale 0.97 on exit.
+  static const double _enterScale = 0.94;
+  static const double _enterShift = 4;
 
   final LayerLink _layerLink = LayerLink();
   final GlobalKey _triggerKey = GlobalKey();
@@ -196,6 +213,8 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
   final FocusNode _menuFocus = FocusNode(debugLabel: 'Popover menu');
   final List<GlobalKey> _rowKeys = [];
   late final AnimationController _controller;
+  late final AnimationController _geometryController;
+  late final AnimationController _rowsController;
 
   OverlayEntry? _entry;
   _McPopoverGeometry? _geometry;
@@ -212,6 +231,32 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
       ..addStatusListener((status) {
         if (status == AnimationStatus.dismissed && _closing) _finishClose();
       });
+    // Unbounded so the spring may overshoot and keep its velocity when the
+    // target changes mid-flight (open → close → open).
+    _geometryController = AnimationController.unbounded(vsync: this, value: 0);
+    _rowsController = AnimationController(vsync: this);
+  }
+
+  void _springTo(double target) {
+    if (_instant) {
+      _geometryController.value = target;
+      return;
+    }
+    _geometryController.animateWith(
+      SpringSimulation(
+        _spring,
+        _geometryController.value,
+        target,
+        _geometryController.velocity,
+      ),
+    );
+  }
+
+  Duration get _rowsDuration {
+    final rows = math.min(widget.items.length, _rowStaggerMaxRows);
+    return Duration(
+      milliseconds: _rowDurationMs + _rowStaggerMs * math.max(0, rows - 1),
+    );
   }
 
   @override
@@ -247,6 +292,8 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
           return;
         }
         _controller.value = 1;
+        _geometryController.value = 1;
+        _rowsController.value = 1;
       }
       entry.markNeedsBuild();
     });
@@ -258,6 +305,8 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     _entry?.remove();
     _entry = null;
     _controller.dispose();
+    _geometryController.dispose();
+    _rowsController.dispose();
     _triggerFocus.dispose();
     _menuFocus.dispose();
     super.dispose();
@@ -316,11 +365,21 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
       Overlay.of(context, rootOverlay: true).insert(entry);
       _attachRoute();
     }
+    final freshOpen = _controller.value == 0 && _geometryController.value == 0;
     _controller.duration = widget.animationDuration;
+    _controller.reverseDuration = widget.animationDuration < _exitDuration
+        ? widget.animationDuration
+        : _exitDuration;
+    _rowsController.duration = _rowsDuration;
     if (_instant) {
       _controller.value = 1;
+      _geometryController.value = 1;
+      _rowsController.value = 1;
     } else {
+      // Interrupted close: continue from the current value and velocity.
       _controller.forward();
+      _springTo(1);
+      if (freshOpen) _rowsController.forward(from: 0);
     }
     _menuFocus.requestFocus();
     if (_activeIndex case final index?) _revealRow(index);
@@ -346,6 +405,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     } else {
       entry.markNeedsBuild();
       _controller.reverse();
+      _springTo(_closedSpring);
     }
     widget.onOpenChanged?.call(false);
   }
@@ -355,7 +415,11 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     _entry?.remove();
     _entry = null;
     _closing = false;
+    _geometryController.stop();
+    _rowsController.stop();
     _controller.value = 0;
+    _geometryController.value = 0;
+    _rowsController.value = 0;
   }
 
   void _select(McPopoverMenuItem<T> item, {bool keyboard = false}) {
@@ -573,20 +637,34 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
             triggerRect.right;
     }
 
+    // Scale about the trigger centre projected onto the menu's near edge.
+    final menuLeft = switch (horizontal) {
+      McPopoverMenuAlignment.start => triggerRect.left + dx,
+      McPopoverMenuAlignment.center => triggerRect.center.dx + dx - width / 2,
+      McPopoverMenuAlignment.end => triggerRect.right + dx - width,
+    };
+    final originX = width <= 0
+        ? targetX
+        : (((triggerRect.center.dx - menuLeft) / width).clamp(0.0, 1.0) * 2 -
+              1);
+
     return _McPopoverGeometry(
       width: width,
       maxHeight: maxHeight,
       offset: Offset(dx, placeBelow ? gap : -gap),
       targetAnchor: Alignment(targetX, placeBelow ? 1 : -1),
       followerAnchor: Alignment(followerX, placeBelow ? -1 : 1),
-      scaleOrigin: Alignment(targetX, placeBelow ? -1 : 1),
+      scaleOrigin: Alignment(originX, placeBelow ? -1 : 1),
+      shiftSign: placeBelow ? -1 : 1,
     );
   }
 
   Widget _buildOverlay(BuildContext overlayContext) {
     final geometry = _geometry!;
-    final animation = _controller.drive(
-      CurveTween(curve: widget.animationCurve),
+    final animation = CurvedAnimation(
+      parent: _controller,
+      curve: widget.animationCurve,
+      reverseCurve: _exitCurve,
     );
     final panel = _buildPanel(overlayContext, geometry);
     return SizedBox.expand(
@@ -621,13 +699,23 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
                       ? panel
                       : FadeTransition(
                           opacity: animation,
-                          child: ScaleTransition(
-                            scale: Tween<double>(
-                              begin: 0.95,
-                              end: 1,
-                            ).animate(animation),
-                            alignment: geometry.scaleOrigin,
+                          child: AnimatedBuilder(
+                            animation: _geometryController,
                             child: panel,
+                            builder: (context, child) {
+                              final t = _geometryController.value;
+                              return Transform.translate(
+                                offset: Offset(
+                                  0,
+                                  geometry.shiftSign * _enterShift * (1 - t),
+                                ),
+                                child: Transform.scale(
+                                  scale: _enterScale + (1 - _enterScale) * t,
+                                  alignment: geometry.scaleOrigin,
+                                  child: child,
+                                ),
+                              );
+                            },
                           ),
                         ),
                 ),
@@ -652,7 +740,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     }
     final rows = List.generate(widget.items.length, (index) {
       final item = widget.items[index];
-      return _McPopoverMenuRow(
+      final row = _McPopoverMenuRow(
         key: _rowKeys[index],
         label: item.label,
         icon: item.icon,
@@ -665,6 +753,35 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
         enabled: item.enabled && widget.enabled,
         minHeight: widget.itemHeight,
         onTap: () => _select(item),
+      );
+      if (_instant) return row;
+      final begin = _rowStaggerMs * math.min(index, _rowStaggerMaxRows - 1);
+      final total = _rowsDuration.inMilliseconds;
+      final reveal = CurvedAnimation(
+        parent: _rowsController,
+        curve: Interval(
+          begin / total,
+          math.min(1.0, (begin + _rowDurationMs) / total),
+          curve: _rowCurve,
+        ),
+      );
+      return AnimatedBuilder(
+        animation: reveal,
+        child: row,
+        builder: (context, child) {
+          final t = reveal.value.clamp(0.0, 1.0);
+          if (t >= 1) return child!;
+          return Opacity(
+            opacity: t,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(
+                sigmaX: 3 * (1 - t),
+                sigmaY: 3 * (1 - t),
+              ),
+              child: child,
+            ),
+          );
+        },
       );
     });
 
@@ -782,6 +899,7 @@ class _McPopoverGeometry {
     required this.targetAnchor,
     required this.followerAnchor,
     required this.scaleOrigin,
+    required this.shiftSign,
   });
 
   final double width;
@@ -790,6 +908,9 @@ class _McPopoverGeometry {
   final Alignment targetAnchor;
   final Alignment followerAnchor;
   final Alignment scaleOrigin;
+
+  /// Entry shift direction: -1 when opening downwards, 1 when flipped up.
+  final double shiftSign;
 }
 
 class _McPopoverMenuRow extends StatefulWidget {
