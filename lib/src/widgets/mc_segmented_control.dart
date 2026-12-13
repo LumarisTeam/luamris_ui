@@ -52,7 +52,8 @@ class McSegmentedControl<T extends Object> extends StatelessWidget {
       padding: padding,
       proportionalWidth: proportionalWidth,
       backgroundColor: backgroundColor ?? m.secondary,
-      thumbColor: thumbColor ?? m.surfaceRaised,
+      thumbColor: thumbColor ??
+          (m.background.computeLuminance() > 0.5 ? m.card : m.surfaceSunken),
       onValueChanged: (value) {
         if (enableHaptics && value != groupValue) {
           McHaptics.selection();
