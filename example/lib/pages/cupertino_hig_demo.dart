@@ -228,7 +228,7 @@ class _CupertinoHigDemoState extends State<CupertinoHigDemo> {
                     McFeedback.showError(context, message: '触发了危险操作'),
               ),
             ],
-            child: McCard.elevated(
+            child: McCard.flat(
               child: Row(
                 children: [
                   Container(
@@ -255,7 +255,7 @@ class _CupertinoHigDemoState extends State<CupertinoHigDemo> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '蓄力缩放 1.02× → 1.15×，弹出 250pt 毛玻璃菜单',
+                          '预览保留卡片内容，选择操作或轻点空白处取消',
                           style: McTextStyles.footnote(context),
                         ),
                       ],

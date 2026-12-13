@@ -342,44 +342,118 @@ void main() {
       expect(selected, 1);
     });
 
-    testWidgets(
-      'McContextMenu wraps child and opens action sheet on secondary tap',
-      (tester) async {
-        var triggered = false;
-        await tester.pumpWidget(
-          _wrap(
-            Scaffold(
-              body: Center(
-                child: McContextMenu(
-                  actions: [
-                    McContextMenuAction(
-                      label: 'Delete',
-                      icon: CupertinoIcons.trash,
-                      isDestructive: true,
-                      onPressed: () => triggered = true,
-                    ),
-                  ],
-                  child: const SizedBox(
-                    width: 120,
-                    height: 60,
-                    child: Center(child: Text('Card')),
+    for (final width in [320.0, 390.0]) {
+      testWidgets(
+        'McContextMenu keeps full-width preview visible at $width pt',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 844);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          var triggered = false;
+          await tester.pumpWidget(
+            _wrap(
+              Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 200),
+                      McContextMenu(
+                        actions: [
+                          McContextMenuAction(
+                            label: 'Delete',
+                            isDestructive: true,
+                            onPressed: () => triggered = true,
+                          ),
+                          McContextMenuAction(label: 'Copy', onPressed: () {}),
+                        ],
+                        child: const McCard.flat(
+                          child: Row(
+                            children: [
+                              Expanded(child: Text('Preview content')),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+              ),
+              size: Size(width, 844),
+            ),
+          );
+          final source = tester.getRect(find.byType(McCard));
+          final gesture = await tester.startGesture(source.center);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 900));
+          await tester.pumpAndSettle();
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Copy').hitTestable(), findsOneWidget);
+          expect(find.text('Preview content').hitTestable(), findsOneWidget);
+          final preview = tester.getRect(find.byType(McCard).hitTestable());
+          expect(preview.width, lessThanOrEqualTo(source.width + 0.1));
+          expect(preview.left, greaterThanOrEqualTo(0));
+          expect(preview.right, lessThanOrEqualTo(width));
+          expect(
+            tester.getTopLeft(find.text('Delete')).dy,
+            greaterThan(tester.getTopLeft(find.text('Copy')).dy),
+          );
+
+          await tester.tapAt(const Offset(10, 100));
+          await tester.pumpAndSettle();
+          expect(triggered, isFalse);
+          expect(find.text('Copy'), findsNothing);
+          expect(tester.getRect(find.byType(McCard)), source);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('McContextMenu opens anchored actions on secondary tap', (
+      tester,
+    ) async {
+      var triggered = false;
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: Center(
+              child: McContextMenu(
+                actions: [
+                  McContextMenuAction(
+                    label: 'Delete',
+                    icon: CupertinoIcons.trash,
+                    isDestructive: true,
+                    onPressed: () => triggered = true,
+                  ),
+                ],
+                child: const SizedBox(
+                  width: 120,
+                  height: 60,
+                  child: Center(child: Text('Card')),
                 ),
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        expect(find.byType(CupertinoContextMenu), findsOneWidget);
-        await tester.tap(find.text('Card'), buttons: 2);
-        await tester.pumpAndSettle();
-        expect(find.text('Delete'), findsOneWidget);
+      expect(find.byType(CupertinoContextMenu), findsOneWidget);
+      await tester.tap(find.text('Card'), buttons: 2);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
+      expect(find.byType(CupertinoActionSheet), findsNothing);
+      final menuRect = tester.getRect(find.byType(CupertinoPopupSurface));
+      expect(menuRect.left, closeTo(400, 1));
+      expect(menuRect.top, closeTo(300, 1));
 
-        await tester.tap(find.text('Delete'));
-        await tester.pumpAndSettle();
-        expect(triggered, isTrue);
-      },
-    );
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(triggered, isTrue);
+    });
 
     testWidgets(
       'McAdaptiveNavigationShell switches between TabBar and SidebarShell',

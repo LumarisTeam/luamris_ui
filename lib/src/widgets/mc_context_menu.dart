@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../motion/mc_haptics.dart';
-import '../theme/mc_context.dart';
+import '../theme/mc_radii.dart';
 
 /// A single action entry in [McContextMenu].
 @immutable
@@ -21,11 +21,10 @@ class McContextMenuAction {
   final bool isDefault;
 }
 
-/// An Apple HIG context menu that wraps [CupertinoContextMenu] (800 ms long
-/// press, `1.02× → 1.15×` lift, 250pt translucent menu sheet) and also responds
-/// to desktop secondary-click (right click) with a native action sheet /
-/// popup menu.
-class McContextMenu extends StatelessWidget {
+/// A Cupertino context menu with a size-stable preview and anchored secondary
+/// click actions. The preview preserves the source layout, including children
+/// that expand to their parent's width.
+class McContextMenu extends StatefulWidget {
   const McContextMenu({
     super.key,
     required this.actions,
@@ -40,43 +39,69 @@ class McContextMenu extends StatelessWidget {
   final Widget child;
   final bool enableHapticFeedback;
 
-  Future<void> _showSecondaryMenu(BuildContext context) async {
-    final m = context.mc;
-    if (enableHapticFeedback) McHaptics.light();
-    await showCupertinoModalPopup<void>(
+  @override
+  State<McContextMenu> createState() => _McContextMenuState();
+}
+
+class _McContextMenuState extends State<McContextMenu> {
+  final _sourceKey = GlobalKey();
+  Size? _sourceSize;
+
+  // Capture synchronously before CupertinoContextMenu inserts its overlay.
+  // A LayoutBuilder inside that overlay would measure the preview constraints,
+  // rather than the original card's constraints.
+  void _captureSize() {
+    final box = _sourceKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) _sourceSize = box.size;
+  }
+
+  List<McContextMenuAction> get _orderedActions => [
+    ...widget.actions.where((action) => !action.isDestructive),
+    ...widget.actions.where((action) => action.isDestructive),
+  ];
+
+  List<Widget> _actions(BuildContext menuContext) => [
+    for (final action in _orderedActions)
+      CupertinoContextMenuAction(
+        isDestructiveAction: action.isDestructive,
+        isDefaultAction: action.isDefault,
+        trailingIcon: action.icon,
+        onPressed: () {
+          Navigator.of(menuContext, rootNavigator: true).pop();
+          action.onPressed();
+        },
+        child: Text(action.label),
+      ),
+  ];
+
+  Future<void> _showSecondaryMenu(TapDownDetails details) async {
+    if (widget.enableHapticFeedback) McHaptics.light();
+    final themes = InheritedTheme.capture(
+      from: context,
+      to: Navigator.of(context, rootNavigator: true).context,
+    );
+    await showCupertinoDialog<void>(
       context: context,
-      builder: (sheetContext) => CupertinoActionSheet(
-        actions: [
-          for (final action in actions)
-            CupertinoActionSheetAction(
-              isDestructiveAction: action.isDestructive,
-              isDefaultAction: action.isDefault,
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                action.onPressed();
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (action.icon != null) ...[
-                    Icon(
-                      action.icon,
-                      size: 18,
-                      color: action.isDestructive
-                          ? m.destructive
-                          : m.foreground,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Text(action.label),
-                ],
+      barrierDismissible: true,
+      barrierColor: CupertinoColors.transparent,
+      builder: (menuContext) => themes.wrap(
+        CustomSingleChildLayout(
+          delegate: _McMenuPosition(
+            details.globalPosition,
+            MediaQuery.paddingOf(menuContext),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(McRadii.navigation),
+            child: CupertinoPopupSurface(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _actions(menuContext),
+                ),
               ),
             ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.of(sheetContext).pop(),
-          child: const Text('Cancel'),
+          ),
         ),
       ),
     );
@@ -84,28 +109,67 @@ class McContextMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final menu = CupertinoContextMenu(
-      enableHapticFeedback: enableHapticFeedback,
-      actions: [
-        for (final action in actions)
-          CupertinoContextMenuAction(
-            isDestructiveAction: action.isDestructive,
-            isDefaultAction: action.isDefault,
-            trailingIcon: action.icon,
-            onPressed: () {
-              Navigator.of(context, rootNavigator: true).pop();
-              action.onPressed();
-            },
-            child: Text(action.label),
-          ),
-      ],
-      child: child,
-    );
-
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onSecondaryTap: () => _showSecondaryMenu(context),
-      child: menu,
+    final preview = InheritedTheme.captureAll(context, widget.child);
+    return Listener(
+      key: _sourceKey,
+      onPointerDown: (_) => _captureSize(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapDown: _showSecondaryMenu,
+        child: CupertinoContextMenu.builder(
+          enableHapticFeedback: widget.enableHapticFeedback,
+          actions: _actions(context),
+          builder: (previewContext, animation) {
+            final size = _sourceSize;
+            if (size == null || animation.isDismissed) return widget.child;
+            // The default preview uses an unconstrained FittedBox child. Give
+            // expanding cards finite bounds, and never grow a full-width card
+            // beyond its original inset. Smaller viewports can scale it down.
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox.fromSize(size: size, child: preview),
+            );
+          },
+        ),
+      ),
     );
   }
+}
+
+class _McMenuPosition extends SingleChildLayoutDelegate {
+  const _McMenuPosition(this.position, this.padding);
+
+  final Offset position;
+  final EdgeInsets padding;
+  static const _inset = 8.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final width = (constraints.maxWidth - padding.horizontal - 2 * _inset)
+        .clamp(0.0, 250.0);
+    return BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: (constraints.maxHeight - padding.vertical - 2 * _inset).clamp(
+        0.0,
+        double.infinity,
+      ),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    position.dx.clamp(
+      padding.left + _inset,
+      size.width - padding.right - _inset - childSize.width,
+    ),
+    position.dy.clamp(
+      padding.top + _inset,
+      size.height - padding.bottom - _inset - childSize.height,
+    ),
+  );
+
+  @override
+  bool shouldRelayout(_McMenuPosition oldDelegate) =>
+      position != oldDelegate.position || padding != oldDelegate.padding;
 }
