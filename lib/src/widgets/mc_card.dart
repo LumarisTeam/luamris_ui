@@ -7,6 +7,7 @@ import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
 import '../theme/mc_spacing.dart';
+import 'mc_event_tile.dart';
 import 'mc_list_tile.dart';
 
 // =============================================================================
@@ -205,12 +206,15 @@ class _McGroupedListBody extends StatelessWidget {
       rows.add(item);
       if (i < children.length - 1) {
         final next = children[i + 1];
+        final isEventTile = item is McEventTile || next is McEventTile;
         final hasLeading =
             (item is McListTile && item.leading != null) ||
             (next is McListTile && next.leading != null);
         final indent =
             dividerIndent ??
-            (hasLeading
+            (isEventTile
+                ? 37.0
+                : hasLeading
                 ? McSpacing.listDividerIndentWithLeading
                 : McSpacing.listDividerIndent);
         rows.add(

@@ -80,6 +80,54 @@ class ListTilesDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
+          _sectionTitle('事件列表项 McEventTile（课表 / 考试统一样式）', m),
+          const SizedBox(height: 10),
+          McCard.groupedList(
+            dividerIndent: 37,
+            children: [
+              McEventTile(
+                accentColor: m.primary,
+                title: '数据结构与算法',
+                metaRows: const [
+                  [
+                    McEventMeta(
+                      icon: CupertinoIcons.clock,
+                      label: '第 1-2 节 08:00-09:40',
+                    ),
+                  ],
+                  [
+                    McEventMeta(
+                      icon: CupertinoIcons.placemark_fill,
+                      label: '草堂校区 教A-204',
+                    ),
+                  ],
+                ],
+                onTap: () => _showToast(context, '点击了课程'),
+              ),
+              McEventTile(
+                accentColor: m.warning,
+                title: '高等数学（期末考试）',
+                metaRows: const [
+                  [
+                    McEventMeta(
+                      icon: CupertinoIcons.clock,
+                      label: '2026-01-12 09:00-11:00',
+                    ),
+                  ],
+                  [
+                    McEventMeta(
+                      icon: CupertinoIcons.placemark,
+                      label: '雁塔校区 主楼 302',
+                    ),
+                    McEventMeta(icon: CupertinoIcons.calendar, label: '座位 18'),
+                  ],
+                ],
+                onTap: () => _showToast(context, '点击了考试'),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 24),
           _sectionTitle('分组列表 McCard.groupedList（自动缩进分隔线）', m),
           const SizedBox(height: 10),
           McCard.groupedList(
