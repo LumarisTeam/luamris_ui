@@ -105,10 +105,12 @@ class McButton extends StatelessWidget {
             child: Padding(padding: padding, child: content),
           );
 
+    final pressedOpacity = _variant == _McButtonVariant.ghost ? 0.45 : 0.68;
+
     return CupertinoButton(
       padding: EdgeInsets.zero,
       minimumSize: Size.zero,
-      pressedOpacity: 0.9,
+      pressedOpacity: pressedOpacity,
       foregroundColor: fg,
       borderRadius: BorderRadius.circular(r),
       onPressed: onPressed,

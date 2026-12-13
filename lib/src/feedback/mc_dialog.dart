@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/physics.dart';
 
+import '../motion/mc_haptics.dart';
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
@@ -157,47 +159,91 @@ Future<String?> showMcInputDialog({
   );
 }
 
-/// Dialog route with the library's motion: the surface scales 0.96 → 1 from
-/// the centre while fading in (E, 170 ms) and leaves with X in 110 ms.
-/// Reverses from the current value, so a dismissal during entry is smooth.
+/// Dialog route with Apple Cupertino spring physics: enters with a critically
+/// damped spring ([McMotion.appleStandard]) scaling 1.14 → 1.0 while fading in,
+/// and exits with a clean fade-only transition (matching `CupertinoDialogRoute`).
 Future<T?> _showMotionDialog<T>({
   required BuildContext context,
   required bool barrierDismissible,
   required WidgetBuilder builder,
 }) {
-  return showGeneralDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: CupertinoDynamicColor.resolve(
-      kCupertinoModalBarrierColor,
-      context,
+  final reduced = McMotion.reduceMotionOf(context);
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    _McDialogRoute<T>(
+      builder: builder,
+      barrierDismissible: barrierDismissible,
+      barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: CupertinoDynamicColor.resolve(
+        kCupertinoModalBarrierColor,
+        context,
+      ),
+      reduceMotion: reduced,
     ),
-    transitionDuration: McMotion.reduceMotionOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 170),
-    pageBuilder: (dialogContext, _, _) => builder(dialogContext),
-    transitionBuilder: (context, animation, _, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: McMotion.curveE,
-        reverseCurve: McMotion.curveX,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
-          child: child,
-        ),
-      );
-    },
   );
+}
+
+class _McDialogRoute<T> extends RawDialogRoute<T> {
+  _McDialogRoute({
+    required WidgetBuilder builder,
+    required super.barrierDismissible,
+    required super.barrierLabel,
+    required super.barrierColor,
+    required this.reduceMotion,
+  }) : super(
+         transitionDuration: reduceMotion
+             ? Duration.zero
+             : const Duration(milliseconds: 250),
+         pageBuilder: (dialogContext, _, _) => builder(dialogContext),
+       );
+
+  final bool reduceMotion;
+
+  static final Tween<double> _enterScaleTween = Tween<double>(
+    begin: 1.14,
+    end: 1.0,
+  );
+
+  @override
+  Simulation? createSimulation({required bool forward}) {
+    if (reduceMotion) return null;
+    final end = forward ? 1.0 : 0.0;
+    return SpringSimulation(
+      McMotion.appleStandard,
+      controller!.value,
+      end,
+      0,
+      tolerance: McMotion.appleStandardTolerance,
+      snapToEnd: true,
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (reduceMotion || animation.status == AnimationStatus.reverse) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+    return FadeTransition(
+      opacity: animation,
+      child: ScaleTransition(
+        scale: animation.drive(_enterScaleTween),
+        child: child,
+      ),
+    );
+  }
 }
 
 Future<void> _handleAction<T>(
   BuildContext routeContext,
   McDialogAction<T> action,
 ) async {
+  if (action.isDestructiveAction) {
+    McHaptics.medium();
+  }
   if (action.autoPop) Navigator.of(routeContext).pop(action.value);
   await action.onPressed?.call();
 }

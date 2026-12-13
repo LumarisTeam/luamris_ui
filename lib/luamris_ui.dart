@@ -27,6 +27,7 @@ export 'src/widgets/mc_field.dart';
 export 'src/widgets/mc_code_field.dart';
 
 // Motion
+export 'src/motion/mc_haptics.dart';
 export 'src/motion/mc_motion.dart';
 export 'src/motion/mc_motion_entrance.dart';
 export 'src/motion/mc_animated_button.dart';

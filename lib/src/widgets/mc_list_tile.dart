@@ -1,6 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/mc_haptics.dart';
+import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
@@ -10,7 +13,8 @@ import '../theme/mc_smooth_corners.dart';
 ///
 /// Supports the full iOS-style row API: selection fill, disabled state, a
 /// built-in chevron, long-press, custom corner radius, and custom text
-/// styles. Interactive rows provide a clipped ink ripple on tap and long-press.
+/// styles. Interactive rows highlight immediately on press and fade out cleanly
+/// on release (Cupertino-style, without a Material ink ripple).
 /// Place rows inside [McCard.grouped] to build inset-grouped lists.
 class McListTile extends StatelessWidget {
   const McListTile({
@@ -147,21 +151,138 @@ class McListTile extends StatelessWidget {
       );
     }
 
-    // Paint the selection below the ink so selected rows keep a visible ripple.
-    // A local Material also supports use inside CupertinoApp and opaque cards.
-    return Material(
-      color: backgroundColor,
+    return _McListTilePressable(
       shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        customBorder: shape,
-        splashFactory: InkRipple.splashFactory,
-        splashColor: m.selectionFill,
-        highlightColor: m.selectionFill,
-        hoverColor: m.cardOverlay,
-        onTap: enabled ? onTap : null,
-        onLongPress: enabled ? onLongPress : null,
-        child: content,
+      borderRadius: resolvedRadius,
+      baseColor: backgroundColor,
+      pressedColor: m.selectionFill,
+      hoverColor: m.cardOverlay,
+      enabled: enabled,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: content,
+    );
+  }
+}
+
+class _McListTilePressable extends StatefulWidget {
+  const _McListTilePressable({
+    required this.shape,
+    required this.borderRadius,
+    required this.baseColor,
+    required this.pressedColor,
+    required this.hoverColor,
+    required this.enabled,
+    required this.onTap,
+    required this.onLongPress,
+    required this.child,
+  });
+
+  final ShapeBorder shape;
+  final BorderRadius borderRadius;
+  final Color baseColor;
+  final Color pressedColor;
+  final Color hoverColor;
+  final bool enabled;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final Widget child;
+
+  @override
+  State<_McListTilePressable> createState() => _McListTilePressableState();
+}
+
+class _McListTilePressableState extends State<_McListTilePressable> {
+  static const Duration _releaseFadeDuration = Duration(milliseconds: 150);
+
+  bool _pressed = false;
+  bool _hovered = false;
+
+  bool get _interactive =>
+      widget.enabled && (widget.onTap != null || widget.onLongPress != null);
+
+  void _setPressed(bool value) {
+    if (_pressed == value || !mounted) return;
+    setState(() => _pressed = value);
+  }
+
+  void _handleLongPress() {
+    if (!_interactive || widget.onLongPress == null) return;
+    _setPressed(false);
+    McHaptics.light();
+    widget.onLongPress!();
+  }
+
+  @override
+  void didUpdateWidget(covariant _McListTilePressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_interactive && _pressed) {
+      _pressed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = McMotion.reduceMotionOf(context);
+    final Color effectiveColor;
+    if (_pressed && _interactive) {
+      effectiveColor = widget.pressedColor;
+    } else if (_hovered && _interactive && widget.baseColor.a == 0) {
+      effectiveColor = widget.hoverColor;
+    } else {
+      effectiveColor = widget.baseColor;
+    }
+
+    // Respond on pointer-down with zero latency; fade out smoothly on release.
+    final duration = (_pressed || reduced)
+        ? Duration.zero
+        : _releaseFadeDuration;
+
+    return FocusableActionDetector(
+      enabled: _interactive,
+      mouseCursor: _interactive
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onShowHoverHighlight: (value) {
+        if (_hovered != value) setState(() => _hovered = value);
+      },
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            if (_interactive) widget.onTap?.call();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: _interactive,
+        enabled: widget.enabled,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: _interactive ? (_) => _setPressed(true) : null,
+          onTapUp: _interactive ? (_) => _setPressed(false) : null,
+          onTapCancel: _interactive ? () => _setPressed(false) : null,
+          onTap: _interactive ? widget.onTap : null,
+          onLongPress: _interactive && widget.onLongPress != null
+              ? _handleLongPress
+              : null,
+          child: McSmoothCorners.clip(
+            borderRadius: widget.borderRadius,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOut,
+              decoration: ShapeDecoration(
+                color: effectiveColor,
+                shape: widget.shape,
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
       ),
     );
   }

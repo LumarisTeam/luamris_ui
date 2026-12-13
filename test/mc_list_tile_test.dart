@@ -156,21 +156,30 @@ void main() {
     );
   });
 
-  testWidgets('should_show_ripple_and_fire_once_when_tapped', (tester) async {
+  testWidgets('should_highlight_immediately_without_ripple_and_fire_once', (
+    tester,
+  ) async {
     var taps = 0;
     await tester.pumpWidget(
       _harness(McListTile(title: const Text('Cupertino'), onTap: () => taps++)),
     );
 
-    final ink = tester.widget<InkWell>(find.byType(InkWell));
-    expect(ink.splashFactory, InkRipple.splashFactory);
+    expect(find.byType(InkWell), findsNothing);
     expect(find.byType(CupertinoButton), findsNothing);
 
     final gesture = await tester.startGesture(
       tester.getCenter(find.text('Cupertino')),
     );
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    final pressedContainer = tester.widget<AnimatedContainer>(
+      find.descendant(
+        of: find.byType(McListTile),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    expect(pressedContainer.duration, Duration.zero);
     expect(taps, 0);
+
     await gesture.up();
     await tester.pumpAndSettle();
     expect(taps, 1);
@@ -178,7 +187,7 @@ void main() {
   });
 
   testWidgets(
-    'should_clip_selected_ripple_when_using_custom_directional_corners',
+    'should_clip_selected_surface_when_using_custom_directional_corners',
     (tester) async {
       const radius = BorderRadiusDirectional.only(
         topStart: Radius.circular(24),
@@ -201,18 +210,17 @@ void main() {
         ),
       );
 
-      final surfaceFinder = find.descendant(
-        of: find.byType(McListTile),
-        matching: find.byType(Material),
+      final container = tester.widget<AnimatedContainer>(
+        find.descendant(
+          of: find.byType(McListTile),
+          matching: find.byType(AnimatedContainer),
+        ),
       );
-      final surface = tester.widget<Material>(surfaceFinder);
-      final ink = tester.widget<InkWell>(find.byType(InkWell));
-      expect(surface.color, color);
-      expect(surface.clipBehavior, Clip.antiAlias);
-      expect(surface.shape, ink.customBorder);
+      final decoration = container.decoration! as ShapeDecoration;
+      expect(decoration.color, color);
       final context = tester.element(find.byType(McListTile));
       expect(
-        surface.shape!
+        decoration.shape
             .getOuterPath(
               const Rect.fromLTWH(0, 0, 340, 60),
               textDirection: TextDirection.rtl,

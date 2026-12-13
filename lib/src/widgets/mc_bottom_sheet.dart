@@ -6,6 +6,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/mc_haptics.dart';
 import '../motion/mc_motion.dart';
 import '../responsive/mc_responsive.dart';
 import '../theme/mc_context.dart';
@@ -140,6 +141,7 @@ Future<T?> showMcBottomSheet<T>({
       final surface = _SheetSurface(
         // Only the phone sheet is draggable; a centered tablet dialog is not.
         showGrabber: showHandle && isPhone,
+        allowFullSurfaceDrag: showHandle && isPhone && !scrollable,
         detents: isPhone ? snapHeights : const [],
         initialDetentIndex: isPhone ? initialDetentIndex : 0,
         maxHeight: maxHeight,
@@ -209,6 +211,7 @@ List<BoxShadow> _floatingShadows(McTheme m) {
 class _SheetSurface extends StatefulWidget {
   const _SheetSurface({
     required this.showGrabber,
+    required this.allowFullSurfaceDrag,
     required this.detents,
     required this.initialDetentIndex,
     required this.maxHeight,
@@ -226,6 +229,7 @@ class _SheetSurface extends StatefulWidget {
   });
 
   final bool showGrabber;
+  final bool allowFullSurfaceDrag;
   final List<double> detents;
   final int initialDetentIndex;
   final double? maxHeight;
@@ -265,6 +269,10 @@ class _SheetSurfaceState extends State<_SheetSurface>
     );
   }
 
+  /// Maximum upward rubber-band stretch past [_maxExtent] as a fraction of
+  /// available height (mirrors iOS CupertinoSheetRoute upward over-pull).
+  static const _maxUpwardStretch = 0.04;
+
   /// Touch target of the grabber. Taller than the visible pill so the sheet
   /// is easy to grab.
   static const _grabberHeight = 28.0;
@@ -289,6 +297,7 @@ class _SheetSurfaceState extends State<_SheetSurface>
     vsync: this,
     animationBehavior: AnimationBehavior.normal,
   );
+  late double _lastSettledExtent = _initialExtent;
   bool _pointerCancelled = false;
 
   @override
@@ -300,7 +309,10 @@ class _SheetSurfaceState extends State<_SheetSurface>
   @override
   void didUpdateWidget(covariant _SheetSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.detents != widget.detents) _extent.value = _initialExtent;
+    if (oldWidget.detents != widget.detents) {
+      _extent.value = _initialExtent;
+      _lastSettledExtent = _initialExtent;
+    }
   }
 
   @override
@@ -312,11 +324,21 @@ class _SheetSurfaceState extends State<_SheetSurface>
   void _onExtentChanged() => setState(() {});
 
   void _onDragUpdate(double delta, double availableHeight) {
-    if (availableHeight == 0) return;
-    _extent.value = math.min(
-      _maxExtent,
-      _extent.value - delta / availableHeight,
-    );
+    if (availableHeight <= 0) return;
+    final rawDelta = -delta / availableHeight;
+    final next = _extent.value + rawDelta;
+    if (next > _maxExtent && rawDelta > 0) {
+      // Apply quadratic iOS-style rubber-band resistance above _maxExtent.
+      final overshoot = math.max(0.0, _extent.value - _maxExtent);
+      final remaining = (1.0 - overshoot / _maxUpwardStretch).clamp(0.0, 1.0);
+      final damped = rawDelta * 0.35 * remaining * remaining;
+      _extent.value = math.min(
+        _maxExtent + _maxUpwardStretch,
+        math.max(_maxExtent, _extent.value) + damped,
+      );
+      return;
+    }
+    _extent.value = next;
   }
 
   double _snapTarget(double velocity) {
@@ -342,7 +364,12 @@ class _SheetSurfaceState extends State<_SheetSurface>
   }
 
   void _settleTo(double target, double velocity, double availableHeight) {
-    final current = math.min(_extent.value, _maxExtent);
+    final current = _extent.value;
+    final returningFromOvershoot = current > _maxExtent;
+    if (widget.detents.isNotEmpty && target != _lastSettledExtent) {
+      _lastSettledExtent = target;
+      McHaptics.selection();
+    }
     if (current == target ||
         availableHeight <= 0 ||
         McMotion.reduceMotionOf(context)) {
@@ -351,10 +378,12 @@ class _SheetSurfaceState extends State<_SheetSurface>
     }
     _extent.animateWith(
       SpringSimulation(
-        velocity.abs() > _flingVelocity ? _flingSpring : _settleSpring,
+        (!returningFromOvershoot && velocity.abs() > _flingVelocity)
+            ? _flingSpring
+            : _settleSpring,
         current,
         target,
-        -velocity / availableHeight,
+        returningFromOvershoot ? 0.0 : -velocity / availableHeight,
         tolerance: Tolerance(
           distance: 0.01 / availableHeight,
           velocity: 1 / availableHeight,
@@ -369,6 +398,10 @@ class _SheetSurfaceState extends State<_SheetSurface>
       _settleTo(_snapTarget(0), 0, availableHeight);
       return;
     }
+    if (_extent.value > _maxExtent) {
+      _settleTo(_maxExtent, 0, availableHeight);
+      return;
+    }
     final pullDown = (_minExtent - _extent.value) * availableHeight;
     final canDismiss = widget.detents.isEmpty || pullDown > 0;
     if (canDismiss &&
@@ -380,41 +413,49 @@ class _SheetSurfaceState extends State<_SheetSurface>
     _settleTo(_snapTarget(velocity), velocity, availableHeight);
   }
 
-  Widget _buildGrabber(double availableHeight, double height) {
+  Widget _wrapVerticalDrag(double availableHeight, Widget child) {
     return Listener(
+      behavior: HitTestBehavior.translucent,
       onPointerCancel: (_) {
         // Flutter also calls onVerticalDragEnd for an accepted drag on cancel.
         _pointerCancelled = true;
         scheduleMicrotask(() => _pointerCancelled = false);
       },
       child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+        behavior: HitTestBehavior.translucent,
         onVerticalDragStart: (_) {
           _extent.stop();
-          if (_extent.value > _maxExtent) _extent.value = _maxExtent;
         },
         onVerticalDragUpdate: (details) =>
             _onDragUpdate(details.delta.dy, availableHeight),
         onVerticalDragEnd: (details) =>
             _onDragEnd(details.velocity.pixelsPerSecond.dy, availableHeight),
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: Center(
-            child: Container(
-              width: 40,
-              height: 5,
-              decoration: ShapeDecoration(
-                color: widget.grabberColor,
-                shape: McSmoothCorners.shape(
-                  BorderRadius.circular(McRadii.handle),
-                ),
-              ),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildGrabber(double availableHeight, double height) {
+    final pill = SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Center(
+        child: Container(
+          width: 40,
+          height: 5,
+          decoration: ShapeDecoration(
+            color: widget.grabberColor,
+            shape: McSmoothCorners.shape(
+              BorderRadius.circular(McRadii.handle),
             ),
           ),
         ),
       ),
     );
+    // When the entire surface already handles vertical drags, avoid nesting a
+    // second VerticalDragGestureRecognizer on the grabber.
+    if (widget.allowFullSurfaceDrag) return pill;
+    return _wrapVerticalDrag(availableHeight, pill);
   }
 
   @override
@@ -449,9 +490,11 @@ class _SheetSurfaceState extends State<_SheetSurface>
       const BorderRadius.vertical(top: Radius.circular(McRadii.sheetTop)),
       dockProgress,
     )!;
+    final upwardStretch = math.max(0.0, _extent.value - _maxExtent);
     final sheetHeight = widget.detents.isEmpty
         ? null
-        : _extent.value.clamp(_minExtent, _maxExtent) * availableHeight;
+        : _extent.value.clamp(_minExtent, _maxExtent + _maxUpwardStretch) *
+              availableHeight;
     final heightLimit = math.max(
       0.0,
       (sheetHeight ?? availableHeight) - innerPadding.vertical,
@@ -503,7 +546,12 @@ class _SheetSurfaceState extends State<_SheetSurface>
         filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
         child: ColoredBox(
           color: widget.background,
-          child: Padding(padding: innerPadding, child: content),
+          child: Padding(
+            padding: innerPadding,
+            child: widget.allowFullSurfaceDrag
+                ? _wrapVerticalDrag(availableHeight, content)
+                : content,
+          ),
         ),
       ),
     );
@@ -526,12 +574,17 @@ class _SheetSurfaceState extends State<_SheetSurface>
           );
 
     final pullDown = math.max(0.0, _minExtent - _extent.value);
+    final translateY = widget.detents.isEmpty
+        ? (pullDown - upwardStretch) * availableHeight
+        : pullDown * availableHeight;
     return Padding(
       padding: outerPadding,
       child: Transform.translate(
-        offset: Offset(0, pullDown * availableHeight),
+        offset: Offset(0, translateY),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: availableHeight),
+          constraints: BoxConstraints(
+            maxHeight: availableHeight * (1 + _maxUpwardStretch),
+          ),
           child: SizedBox(
             width: sheetHeight == null ? null : double.infinity,
             height: sheetHeight,

@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/mc_haptics.dart';
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
@@ -188,8 +189,9 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     with TickerProviderStateMixin {
   static const double _screenMargin = 8;
 
-  /// Spring B (m=1, k=800, c=48): geometry of the panel (scale + offset).
-  static const SpringDescription _spring = McMotion.springB;
+  /// iOS 18.5 menu open/close springs (337ms bounce:0.2 / 409ms critically damped).
+  static final SpringDescription _openSpring = McMotion.applePopoverOpen;
+  static final SpringDescription _closeSpring = McMotion.applePopoverClose;
   static const Curve _exitCurve = McMotion.curveX;
   static const Curve _rowCurve = McMotion.curveE;
   static const int _rowStaggerMs = 22;
@@ -233,14 +235,14 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     _rowsController = AnimationController(vsync: this);
   }
 
-  void _springTo(double target) {
+  void _springTo(double target, {required bool opening}) {
     if (_instant) {
       _geometryController.value = target;
       return;
     }
     _geometryController.animateWith(
       SpringSimulation(
-        _spring,
+        opening ? _openSpring : _closeSpring,
         _geometryController.value,
         target,
         _geometryController.velocity,
@@ -374,9 +376,10 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     } else {
       // Interrupted close: continue from the current value and velocity.
       _controller.forward();
-      _springTo(1);
+      _springTo(1, opening: true);
       if (freshOpen) _rowsController.forward(from: 0);
     }
+    if (!keyboard) McHaptics.selection();
     _menuFocus.requestFocus();
     if (_activeIndex case final index?) _revealRow(index);
     widget.onOpenChanged?.call(true);
@@ -401,7 +404,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     } else {
       entry.markNeedsBuild();
       _controller.reverse();
-      _springTo(_closedSpring);
+      _springTo(_closedSpring, opening: false);
     }
     widget.onOpenChanged?.call(false);
   }
@@ -420,6 +423,13 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
 
   void _select(McPopoverMenuItem<T> item, {bool keyboard = false}) {
     if (_closing || !widget.enabled || !item.enabled) return;
+    if (!keyboard) {
+      if (item.isDestructive) {
+        McHaptics.medium();
+      } else {
+        McHaptics.selection();
+      }
+    }
     try {
       widget.onSelected(item.value);
     } finally {

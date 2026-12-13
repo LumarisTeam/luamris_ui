@@ -109,6 +109,40 @@ abstract final class McMotion {
     damping: 36,
   );
 
+  // ── Apple Cupertino springs (calibrated from iOS 17/18 CASpringAnimation) ─
+
+  /// Standard iOS critically damped spring used by Cupertino dialogs and
+  /// modal sheets (damping ratio 1.0, ~404 ms settle).
+  static const SpringDescription appleStandard = SpringDescription(
+    mass: 1,
+    stiffness: 522.35,
+    damping: 45.7099552,
+  );
+
+  /// Stop tolerance paired with [appleStandard] to match iOS settle timing.
+  static const Tolerance appleStandardTolerance = Tolerance(velocity: 0.03);
+
+  /// Critically damped spring used by iOS sliding segmented controls
+  /// (damping ratio 1.0, ~412 ms settle).
+  static const SpringDescription appleSegmented = SpringDescription(
+    mass: 1,
+    stiffness: 503.551,
+    damping: 44.8799,
+  );
+
+  /// iOS 18.5 menu open spring — gentle bounce (337 ms, bounce 0.2).
+  static final SpringDescription applePopoverOpen =
+      SpringDescription.withDurationAndBounce(
+        duration: const Duration(milliseconds: 337),
+        bounce: 0.2,
+      );
+
+  /// iOS 18.5 menu close spring — critically damped (409 ms, no bounce).
+  static final SpringDescription applePopoverClose =
+      SpringDescription.withDurationAndBounce(
+        duration: const Duration(milliseconds: 409),
+      );
+
   /// Retargets [controller] (ideally [AnimationController.unbounded]) to
   /// [target] with [spring], keeping its current value and velocity so an
   /// interrupted animation never restarts from zero.
