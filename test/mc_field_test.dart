@@ -1,0 +1,228 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:luamris_ui/luamris_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+Widget _wrap(Widget child, {McColors? colors}) {
+  return MaterialApp(
+    theme: McThemeData.materialTheme(colors ?? McColors.light),
+    home: Scaffold(body: SingleChildScrollView(child: child)),
+  );
+}
+
+void main() {
+  group('McFormSection & McField (Cupertino HIG)', () {
+    testWidgets(
+      'McFormSection renders header, footer, hairline dividers, and grouped fields',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            const McFormSection(
+              header: Text('个人资料'),
+              footer: Text('用于校园账号识别'),
+              labelWidth: 80,
+              children: [
+                McField.text(
+                  key: Key('name'),
+                  label: '用户名',
+                  placeholder: '必填',
+                ),
+                McField.text(
+                  key: Key('email'),
+                  label: '邮箱',
+                  placeholder: 'name@example.com',
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(find.text('个人资料'), findsOneWidget);
+        expect(find.text('用于校园账号识别'), findsOneWidget);
+        expect(find.text('用户名'), findsOneWidget);
+        expect(find.text('邮箱'), findsOneWidget);
+        expect(find.byType(Divider), findsOneWidget);
+
+        // Single-line grouped rows meet Apple HIG 44pt minimum touch height.
+        expect(
+          tester.getSize(find.byKey(const Key('name'))).height,
+          greaterThanOrEqualTo(McSpacing.minTouchTarget),
+        );
+        expect(
+          tester.getSize(find.byKey(const Key('email'))).height,
+          greaterThanOrEqualTo(McSpacing.minTouchTarget),
+        );
+
+        // Inside McFormSection, McField renders borderless (no ShapeDecoration
+        // input box directly wrapping the CupertinoTextField).
+        final nameTextField = tester.widget<CupertinoTextField>(
+          find.descendant(
+            of: find.byKey(const Key('name')),
+            matching: find.byType(CupertinoTextField),
+          ),
+        );
+        expect(nameTextField.decoration, isNull);
+        expect(nameTextField.clearButtonMode, OverlayVisibilityMode.editing);
+      },
+    );
+
+    testWidgets(
+      'McField standalone renders filled style with label, helper, and focus border',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: McField.text(
+                key: Key('standalone'),
+                label: '邀请码',
+                placeholder: '输入邀请码',
+                helper: '区分大小写',
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('邀请码'), findsOneWidget);
+        expect(find.text('区分大小写'), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(const Key('standalone'))).height,
+          greaterThanOrEqualTo(McSpacing.minTouchTarget),
+        );
+
+        // Tap to focus and verify no exceptions during focus border transition.
+        await tester.tap(find.byType(CupertinoTextField));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('McField.password toggles obscured text via eye button', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const McFormSection(
+            children: [
+              McField.password(
+                key: Key('pwd'),
+                label: '密码',
+                placeholder: '请输入密码',
+              ),
+            ],
+          ),
+        ),
+      );
+
+      CupertinoTextField readField() => tester.widget<CupertinoTextField>(
+        find.descendant(
+          of: find.byKey(const Key('pwd')),
+          matching: find.byType(CupertinoTextField),
+        ),
+      );
+
+      expect(readField().obscureText, isTrue);
+      expect(find.byIcon(CupertinoIcons.eye), findsOneWidget);
+
+      await tester.tap(find.byIcon(CupertinoIcons.eye));
+      await tester.pumpAndSettle();
+
+      expect(readField().obscureText, isFalse);
+      expect(find.byIcon(CupertinoIcons.eye_slash), findsOneWidget);
+    });
+
+    testWidgets(
+      'McField inside McFormSection shows validation error and hides helper',
+      (tester) async {
+        final formKey = GlobalKey<FormState>();
+        await tester.pumpWidget(
+          _wrap(
+            Form(
+              key: formKey,
+              child: McFormSection(
+                children: [
+                  McField.text(
+                    label: '邮箱',
+                    placeholder: 'name@example.com',
+                    helper: '请使用校内邮箱',
+                    validator: (v) =>
+                        (v == null || !v.contains('@')) ? '邮箱格式不正确' : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('请使用校内邮箱'), findsOneWidget);
+        expect(find.text('邮箱格式不正确'), findsNothing);
+
+        formKey.currentState!.validate();
+        await tester.pumpAndSettle();
+
+        expect(find.text('请使用校内邮箱'), findsNothing);
+        expect(find.text('邮箱格式不正确'), findsOneWidget);
+      },
+    );
+
+    testWidgets('McFormRow enforces 44pt height and renders prefix/child/error', (
+      tester,
+    ) async {
+      var switched = false;
+      await tester.pumpWidget(
+        _wrap(
+          StatefulBuilder(
+            builder: (context, setState) => McFormSection(
+              children: [
+                McFormRow(
+                  key: const Key('switch-row'),
+                  prefix: const Text('开启通知'),
+                  helper: const Text('每日早 8 点推送'),
+                  child: CupertinoSwitch(
+                    value: switched,
+                    onChanged: (v) => setState(() => switched = v),
+                  ),
+                ),
+                const McFormRow(
+                  key: Key('error-row'),
+                  prefix: Text('校区'),
+                  showChevron: true,
+                  error: Text('请选择校区'),
+                  child: Text('未选择'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getSize(find.byKey(const Key('switch-row'))).height,
+        greaterThanOrEqualTo(McSpacing.minTouchTarget),
+      );
+      expect(find.text('每日早 8 点推送'), findsOneWidget);
+      expect(find.text('请选择校区'), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.chevron_right), findsOneWidget);
+
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.pumpAndSettle();
+      expect(switched, isTrue);
+    });
+
+    testWidgets('renders cleanly in dark mode', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          const McFormSection(
+            header: Text('暗黑模式'),
+            children: [
+              McField.text(label: '姓名', placeholder: '请输入'),
+              McField.password(label: '密码', placeholder: '请输入'),
+            ],
+          ),
+          colors: McColors.dark,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

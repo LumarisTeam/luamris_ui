@@ -28,6 +28,7 @@ export 'src/widgets/mc_avatar.dart';
 export 'src/widgets/mc_bottom_sheet.dart';
 export 'src/widgets/mc_network_image.dart';
 export 'src/widgets/mc_field.dart';
+export 'src/widgets/mc_form_section.dart';
 
 export 'src/widgets/mc_code_field.dart';
 

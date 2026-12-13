@@ -94,7 +94,7 @@ class _HomePageState extends State<HomePage> {
         (
           icon: CupertinoIcons.pencil,
           title: '表单 McField',
-          subtitle: 'text · password · validation',
+          subtitle: 'McFormSection · McFormRow · HIG 分组表单',
           page: FieldsDemo(),
         ),
         (
