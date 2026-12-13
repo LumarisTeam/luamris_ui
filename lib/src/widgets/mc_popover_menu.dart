@@ -560,7 +560,9 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     );
     final screenSize = overlayBox.size;
 
-    final media = MediaQuery.maybeOf(context);
+    // The trigger's sheet may have already consumed the system padding.
+    // Measure in the same coordinate space as the root overlay.
+    final media = MediaQuery.maybeOf(overlay.context);
     final safePadding = media?.padding ?? EdgeInsets.zero;
     final viewInsets = media?.viewInsets ?? EdgeInsets.zero;
     final safe = Rect.fromLTRB(

@@ -55,7 +55,14 @@ class McSheetRoute<T> extends CupertinoSheetRoute<T> {
     required WidgetBuilder builder,
     super.settings,
     super.enableDrag = true,
-  }) : super(scrollableBuilder: (context, _) => builder(context));
+  }) : super(
+         scrollableBuilder: (context, controller) => enableDrag
+             ? PrimaryScrollController(
+                 controller: controller,
+                 child: Builder(builder: builder),
+               )
+             : builder(context),
+       );
 
   @override
   Widget buildTransitions(
