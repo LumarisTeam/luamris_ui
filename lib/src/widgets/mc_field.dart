@@ -396,9 +396,9 @@ class _McFieldState extends State<McField> {
     );
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: McSpacing.minTouchTarget),
+      constraints: const BoxConstraints(minHeight: 52),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,7 +495,7 @@ class _McFieldState extends State<McField> {
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: McSpacing.minTouchTarget,
+              minHeight: 52,
             ),
             child: Center(
               heightFactor: 1.0,
@@ -528,18 +528,18 @@ class _McFieldState extends State<McField> {
                 prefix: widget.prefix == null
                     ? null
                     : Padding(
-                        padding: const EdgeInsets.only(left: 12),
+                        padding: const EdgeInsets.only(left: 14),
                         child: _buildAnimatedPrefixIcon(iconColor, reduced),
                       ),
                 suffix: suffixWidget == null
                     ? null
                     : Padding(
-                        padding: const EdgeInsets.only(right: 10),
+                        padding: const EdgeInsets.only(right: 12),
                         child: suffixWidget,
                       ),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
+                  horizontal: 16,
+                  vertical: 14,
                 ),
                 decoration: null,
                 style: textStyle,

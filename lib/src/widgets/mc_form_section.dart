@@ -202,7 +202,7 @@ class McFormRow extends StatelessWidget {
   /// Optional validation error widget shown below the row in destructive red.
   final Widget? error;
 
-  /// Inner padding of the row. Defaults to `horizontal: 16, vertical: 10`.
+  /// Inner padding of the row. Defaults to `horizontal: 16, vertical: 12`.
   final EdgeInsetsGeometry? padding;
 
   /// Optional fixed width for [prefix]. Falls back to [McFormSection.labelWidth].
@@ -224,7 +224,7 @@ class McFormRow extends StatelessWidget {
     final section = McFormSection.maybeOf(context);
     final effectivePrefixWidth = prefixWidth ?? section?.labelWidth;
     final effectivePadding =
-        padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 10);
+        padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
     Widget? leadingWidget;
     if (prefix != null) {
@@ -273,7 +273,7 @@ class McFormRow extends StatelessWidget {
     );
 
     final rowContent = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: McSpacing.minTouchTarget),
+      constraints: const BoxConstraints(minHeight: 52),
       child: Padding(
         padding: effectivePadding,
         child: Column(

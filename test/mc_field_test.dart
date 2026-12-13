@@ -43,14 +43,14 @@ void main() {
         expect(find.text('邮箱'), findsOneWidget);
         expect(find.byType(Divider), findsOneWidget);
 
-        // Single-line grouped rows meet Apple HIG 44pt minimum touch height.
+        // Single-line grouped rows have comfortable 52pt minimum height.
         expect(
           tester.getSize(find.byKey(const Key('name'))).height,
-          greaterThanOrEqualTo(McSpacing.minTouchTarget),
+          greaterThanOrEqualTo(52),
         );
         expect(
           tester.getSize(find.byKey(const Key('email'))).height,
-          greaterThanOrEqualTo(McSpacing.minTouchTarget),
+          greaterThanOrEqualTo(52),
         );
 
         // Inside McFormSection, McField renders borderless (no ShapeDecoration
@@ -87,7 +87,7 @@ void main() {
         expect(find.text('区分大小写'), findsOneWidget);
         expect(
           tester.getSize(find.byKey(const Key('standalone'))).height,
-          greaterThanOrEqualTo(McSpacing.minTouchTarget),
+          greaterThanOrEqualTo(52),
         );
 
         // Tap to focus and verify no exceptions during focus border transition.
@@ -198,7 +198,7 @@ void main() {
 
       expect(
         tester.getSize(find.byKey(const Key('switch-row'))).height,
-        greaterThanOrEqualTo(McSpacing.minTouchTarget),
+        greaterThanOrEqualTo(52),
       );
       expect(find.text('每日早 8 点推送'), findsOneWidget);
       expect(find.text('请选择校区'), findsOneWidget);
