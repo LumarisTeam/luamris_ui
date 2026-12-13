@@ -25,58 +25,51 @@ class _FieldsDemoState extends State<FieldsDemo> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            _sectionTitle('Text 文本输入', m),
-            const SizedBox(height: 10),
-            McCard.elevated(
-              child: Column(
-                children: [
-                  McField.text(
-                    placeholder: '请输入用户名',
-                    prefix: const Icon(CupertinoIcons.person, size: 18),
-                    validator: _required,
-                  ),
-                  const SizedBox(height: 12),
-                  McField.text(
-                    placeholder: '请输入邮箱',
-                    keyboardType: TextInputType.emailAddress,
-                    prefix: const Icon(CupertinoIcons.mail, size: 18),
-                    validator: _emailValidator,
-                  ),
-                  const SizedBox(height: 12),
-                  const McField.text(
-                    placeholder: '个人简介（选填）',
-                    maxLines: 3,
-                  ),
-                ],
+              _sectionTitle('Text 文本输入', m),
+              const SizedBox(height: 10),
+              McCard.elevated(
+                child: Column(
+                  children: [
+                    McField.text(
+                      placeholder: '请输入用户名',
+                      prefix: const Icon(CupertinoIcons.person, size: 18),
+                      validator: _required,
+                    ),
+                    const SizedBox(height: 12),
+                    McField.text(
+                      placeholder: '请输入邮箱',
+                      keyboardType: TextInputType.emailAddress,
+                      prefix: const Icon(CupertinoIcons.mail, size: 18),
+                      validator: _emailValidator,
+                    ),
+                    const SizedBox(height: 12),
+                    const McField.text(placeholder: '个人简介（选填）', maxLines: 3),
+                  ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 24),
-            _sectionTitle('Password 密码输入', m),
-            const SizedBox(height: 10),
-            McCard.elevated(
-              child: Column(
-                children: [
-                  const McField.password(
-                    placeholder: '请输入密码',
-                  ),
-                  const SizedBox(height: 12),
-                  const McField.password(
-                    placeholder: '请再次输入密码',
-                  ),
-                ],
+              const SizedBox(height: 24),
+              _sectionTitle('Password 密码输入', m),
+              const SizedBox(height: 10),
+              McCard.elevated(
+                child: Column(
+                  children: [
+                    const McField.password(placeholder: '请输入密码'),
+                    const SizedBox(height: 12),
+                    const McField.password(placeholder: '请再次输入密码'),
+                  ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 24),
-            McButton.primary(
-              onPressed: () {
-                if (_formKey.currentState?.validate() ?? false) {
-                  McFeedback.showSuccess(context, message: '表单验证通过！');
-                }
-              },
-              child: const Text('提交表单'),
-            ),
+              const SizedBox(height: 24),
+              McButton.primary(
+                onPressed: () {
+                  if (_formKey.currentState?.validate() ?? false) {
+                    McFeedback.showSuccess(context, message: '表单验证通过！');
+                  }
+                },
+                child: const Text('提交表单'),
+              ),
             ],
           ),
         ),

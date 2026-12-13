@@ -66,6 +66,7 @@ class McPageScaffold extends StatelessWidget {
     final contentMaxWidth =
         maxContentWidth ?? McResponsive.contentMaxWidth(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomSafeArea = MediaQuery.paddingOf(context).bottom;
     final bg = backgroundColor ?? m.groupedBackground;
 
     return CupertinoPageScaffold(
@@ -115,8 +116,9 @@ class McPageScaffold extends StatelessWidget {
               if (slivers != null)
                 ...slivers!
               else
-                SliverFillRemaining(
-                  hasScrollBody: false,
+                // Measure the actual laid-out height. Intrinsic sizing via
+                // SliverFillRemaining cannot handle LayoutBuilder descendants.
+                SliverToBoxAdapter(
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
@@ -127,16 +129,22 @@ class McPageScaffold extends StatelessWidget {
                           right: contentPadding.right,
                           top: contentPadding.top,
                           bottom: bottomBar == null
-                              ? contentPadding.bottom
-                              : 120 + bottomInset,
+                              ? contentPadding.bottom + bottomSafeArea
+                              : 120 + bottomInset + bottomSafeArea,
                         ),
                         child: child!,
                       ),
                     ),
                   ),
                 ),
-              if (slivers != null && bottomBar != null)
-                SliverToBoxAdapter(child: SizedBox(height: 120 + bottomInset)),
+              if (slivers != null)
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: bottomBar == null
+                        ? bottomSafeArea
+                        : 120 + bottomInset + bottomSafeArea,
+                  ),
+                ),
             ],
           ),
           if (bottomBar != null)

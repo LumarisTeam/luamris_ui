@@ -511,6 +511,19 @@ McSidebarShell(
 | `McResponsiveSliverPadding` | Sliver 版响应式居中 |
 | `McTwoPane` | 双栏布局：手机堆叠，宽屏并排 |
 
+
+### 共享验证码组件
+
+`McCodeField` 提供单输入源的六位数字验证码（3 + 3）、自动填充、长按粘贴和移动焦点框。
+
+```dart
+McCodeField(
+  controller: codeController,
+  onCompleted: verifyCode,
+  semanticLabel: '六位验证码',
+);
+```
+
 ---
 
 ## Design Tokens

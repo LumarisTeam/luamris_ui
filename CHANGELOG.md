@@ -17,6 +17,7 @@
 ### Added
 
 - `McRollingText`：仅滚动变化的字符，数值按增减方向滚动；`McStatChip` 的数字已使用它。
+- Add `McCodeField`: grouped six-digit input, native editing/autofill and paste menu, spring focus ring, per-digit motion, validation, and reduced motion.
 
 ### Fixed
 

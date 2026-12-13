@@ -164,8 +164,11 @@ class _MotionDemoState extends State<MotionDemo> {
           ),
 
           const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
             children: [
               _sectionTitle('逐项入场 McAnimatedListItem', m),
               McButton.ghost(

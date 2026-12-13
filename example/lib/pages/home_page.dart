@@ -7,6 +7,7 @@ import 'list_tiles_demo.dart';
 import 'badges_demo.dart';
 import 'avatars_demo.dart';
 import 'fields_demo.dart';
+import 'code_field_demo.dart';
 import 'empty_demo.dart';
 import 'bottom_sheet_demo.dart';
 import 'dialogs_demo.dart';
@@ -94,6 +95,12 @@ class _HomePageState extends State<HomePage> {
           title: '表单 McField',
           subtitle: 'text · password · validation',
           page: FieldsDemo(),
+        ),
+        (
+          icon: CupertinoIcons.lock_shield,
+          title: '验证码 McCodeField',
+          subtitle: '3 + 3 · 粘贴 · 验证与重试',
+          page: CodeFieldDemo(),
         ),
         (
           icon: CupertinoIcons.rectangle_stack,

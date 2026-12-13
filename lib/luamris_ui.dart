@@ -24,6 +24,8 @@ export 'src/widgets/mc_bottom_sheet.dart';
 export 'src/widgets/mc_network_image.dart';
 export 'src/widgets/mc_field.dart';
 
+export 'src/widgets/mc_code_field.dart';
+
 // Motion
 export 'src/motion/mc_motion.dart';
 export 'src/motion/mc_motion_entrance.dart';
