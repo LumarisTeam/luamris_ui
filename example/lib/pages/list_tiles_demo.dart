@@ -80,46 +80,38 @@ class ListTilesDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('分组列表', m),
+          _sectionTitle('分组列表 McCard.groupedList（自动缩进分隔线）', m),
           const SizedBox(height: 10),
-          McCard.grouped(
-            child: Column(
-              children: [
-                McListTile(
-                  leading: Icon(
-                    CupertinoIcons.bell,
-                    color: m.warning,
-                    size: 20,
-                  ),
-                  title: const Text('通知'),
-                  showChevron: true,
-                  onTap: () => _showToast(context, '通知设置'),
+          McCard.groupedList(
+            children: [
+              McListTile(
+                leading: Icon(CupertinoIcons.bell, color: m.warning, size: 20),
+                title: const Text('通知'),
+                showChevron: true,
+                onTap: () => _showToast(context, '通知设置'),
+              ),
+              McListTile(
+                leading: Icon(
+                  CupertinoIcons.lock,
+                  color: m.secondaryLabel,
+                  size: 20,
                 ),
-                _divider(m),
-                McListTile(
-                  leading: Icon(
-                    CupertinoIcons.lock,
-                    color: m.secondaryLabel,
-                    size: 20,
-                  ),
-                  title: const Text('隐私'),
-                  showChevron: true,
-                  onTap: () => _showToast(context, '隐私设置'),
+                title: const Text('隐私'),
+                showChevron: true,
+                onTap: () => _showToast(context, '隐私设置'),
+              ),
+              McListTile(
+                leading: Icon(
+                  CupertinoIcons.info_circle,
+                  color: m.secondaryLabel,
+                  size: 20,
                 ),
-                _divider(m),
-                McListTile(
-                  leading: Icon(
-                    CupertinoIcons.info_circle,
-                    color: m.secondaryLabel,
-                    size: 20,
-                  ),
-                  title: const Text('关于'),
-                  subtitle: const Text('版本 0.3.0'),
-                  showChevron: true,
-                  onTap: () => _showToast(context, '关于页面'),
-                ),
-              ],
-            ),
+                title: const Text('关于'),
+                subtitle: const Text('版本 0.6.0'),
+                showChevron: true,
+                onTap: () => _showToast(context, '关于页面'),
+              ),
+            ],
           ),
 
           const SizedBox(height: 24),

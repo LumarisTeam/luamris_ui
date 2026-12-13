@@ -28,6 +28,10 @@ class BottomSheetDemo extends StatelessWidget {
                 onPressed: () => _showDetentSheet(context),
                 child: const Text('打开三档弹层'),
               ),
+              McButton.secondary(
+                onPressed: () => _showStackedSheet(context),
+                child: const Text('打开卡片堆叠 Sheet'),
+              ),
             ],
           ),
 
@@ -64,6 +68,27 @@ class BottomSheetDemo extends StatelessWidget {
             child: const Text('删除确认'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showStackedSheet(BuildContext context) {
+    showMcSheet<void>(
+      context: context,
+      builder: (ctx) => McPageScaffold(
+        title: '卡片堆叠 Sheet',
+        navigationBarStyle: McNavigationBarStyle.compact,
+        leading: CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('关闭'),
+        ),
+        child: McCard.elevated(
+          child: Text(
+            '底层页面向后缩放 0.9165× 并过渡 12pt 圆角，支持下拉关闭；宽屏自动居中为玻璃模态窗。',
+            style: McTextStyles.subhead(ctx),
+          ),
+        ),
       ),
     );
   }

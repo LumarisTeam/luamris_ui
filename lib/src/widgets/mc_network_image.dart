@@ -79,11 +79,7 @@ class McNetworkImage extends StatelessWidget {
     return Container(
       color: m.secondary,
       child: Center(
-        child: Icon(
-          CupertinoIcons.photo,
-          size: 24,
-          color: m.mutedForeground,
-        ),
+        child: Icon(CupertinoIcons.photo, size: 24, color: m.mutedForeground),
       ),
     );
   }

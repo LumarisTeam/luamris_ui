@@ -13,7 +13,11 @@ class McColorManager {
     final hue = (hashCode % 360).toDouble();
     const saturation = 0.4;
     const lightness = 0.6;
-    return HSLColor.fromAHSL(isDark ? 1 : 0.75, hue, saturation, lightness)
-        .toColor();
+    return HSLColor.fromAHSL(
+      isDark ? 1 : 0.75,
+      hue,
+      saturation,
+      lightness,
+    ).toColor();
   }
 }

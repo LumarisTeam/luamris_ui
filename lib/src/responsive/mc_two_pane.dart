@@ -64,6 +64,9 @@ class McTwoPane extends StatelessWidget {
             side,
           ];
 
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
   }
 }

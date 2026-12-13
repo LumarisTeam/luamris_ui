@@ -7,6 +7,7 @@ import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
+import '../theme/mc_spacing.dart';
 
 /// A list-tile row with optional leading, title, subtitle, trailing, and tap
 /// handling.
@@ -109,35 +110,42 @@ class McListTile extends StatelessWidget {
         ? (selectedBackgroundColor ?? m.selectionFill)
         : Colors.transparent;
 
-    final content = Padding(
-      padding: effectivePadding,
-      child: Row(
-        children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 12)],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DefaultTextStyle.merge(
-                  style: effectiveTitleStyle,
-                  child: title,
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+    final effectiveMinHeight = subtitle == null
+        ? McSpacing.minTouchTarget
+        : 48.0;
+
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: effectiveMinHeight),
+      child: Padding(
+        padding: effectivePadding,
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   DefaultTextStyle.merge(
-                    style: effectiveSubtitleStyle,
-                    child: subtitle!,
+                    style: effectiveTitleStyle,
+                    child: title,
                   ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    DefaultTextStyle.merge(
+                      style: effectiveSubtitleStyle,
+                      child: subtitle!,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          if (effectiveTrailing != null) ...[
-            const SizedBox(width: 12),
-            effectiveTrailing,
+            if (effectiveTrailing != null) ...[
+              const SizedBox(width: 12),
+              effectiveTrailing,
+            ],
           ],
-        ],
+        ),
       ),
     );
 

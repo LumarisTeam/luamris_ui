@@ -55,12 +55,10 @@ class McEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = context.mc;
 
-    final act = action ??
+    final act =
+        action ??
         (onRetry != null
-            ? McButton.primary(
-                onPressed: onRetry,
-                child: Text(retryLabel),
-              )
+            ? McButton.primary(onPressed: onRetry, child: Text(retryLabel))
             : null);
 
     return SizedBox(
@@ -82,11 +80,7 @@ class McEmpty extends StatelessWidget {
                 child: Icon(icon, color: m.mutedForeground, size: 28),
               ),
               const SizedBox(height: 16),
-              Text(
-                title,
-                style: m.textSection,
-                textAlign: TextAlign.center,
-              ),
+              Text(title, style: m.textSection, textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text(
                 description,

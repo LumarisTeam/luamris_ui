@@ -6,6 +6,8 @@ import '../motion/mc_animated_button.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
+import '../theme/mc_spacing.dart';
+import 'mc_list_tile.dart';
 
 // =============================================================================
 // McCard — unified card with named constructors per variant
@@ -73,6 +75,31 @@ class McCard extends StatelessWidget {
     this.radius,
   }) : padding = EdgeInsets.zero,
        _variant = _McCardVariant.grouped;
+
+  /// Convenience grouped card that lays out [children] vertically with HIG
+  /// 0.5pt hairline dividers aligned to each row's text start.
+  ///
+  /// When [dividerIndent] is omitted, [McListTile] rows with a `leading`
+  /// widget automatically indent by [McSpacing.listDividerIndentWithLeading]
+  /// (56pt), and rows without a leading widget indent by
+  /// [McSpacing.listDividerIndent] (16pt).
+  factory McCard.groupedList({
+    Key? key,
+    required List<Widget> children,
+    double? dividerIndent,
+    EdgeInsets? margin,
+    double? radius,
+  }) {
+    return McCard.grouped(
+      key: key,
+      margin: margin,
+      radius: radius,
+      child: _McGroupedListBody(
+        dividerIndent: dividerIndent,
+        children: children,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -160,5 +187,46 @@ class McCard extends StatelessWidget {
           );
 
     return margin == null ? result : Padding(padding: margin!, child: result);
+  }
+}
+
+class _McGroupedListBody extends StatelessWidget {
+  const _McGroupedListBody({required this.children, this.dividerIndent});
+
+  final List<Widget> children;
+  final double? dividerIndent;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = context.mc;
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      final item = children[i];
+      rows.add(item);
+      if (i < children.length - 1) {
+        final next = children[i + 1];
+        final hasLeading =
+            (item is McListTile && item.leading != null) ||
+            (next is McListTile && next.leading != null);
+        final indent =
+            dividerIndent ??
+            (hasLeading
+                ? McSpacing.listDividerIndentWithLeading
+                : McSpacing.listDividerIndent);
+        rows.add(
+          Divider(
+            height: 0.5,
+            thickness: 0.5,
+            indent: indent,
+            color: m.separator.withValues(alpha: 0.2),
+          ),
+        );
+      }
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
+    );
   }
 }

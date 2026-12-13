@@ -109,6 +109,26 @@ abstract final class McMotion {
     damping: 36,
   );
 
+  // ── Apple Cupertino durations & curves (iOS 17/18 HIG) ────────────────────
+
+  /// Standard iOS push/pop page transition duration (500 ms).
+  static const Duration applePageDuration = Duration(milliseconds: 500);
+
+  /// Standard iOS sheet presentation duration (500 ms).
+  static const Duration appleSheetDuration = Duration(milliseconds: 500);
+
+  /// Standard iOS modal popup / action sheet duration (335 ms).
+  static const Duration appleModalDuration = Duration(milliseconds: 335);
+
+  /// Primary iOS page & sheet transition curve (`fastEaseInToSlowEaseOut`).
+  static const Curve applePageCurve = Curves.fastEaseInToSlowEaseOut;
+
+  /// Secondary parallax & modal enter curve (`linearToEaseOut`).
+  static const Curve appleParallaxCurve = Curves.linearToEaseOut;
+
+  /// Symmetrical exit curve paired with [appleParallaxCurve].
+  static const Curve appleParallaxReverseCurve = Curves.easeInToLinear;
+
   // ── Apple Cupertino springs (calibrated from iOS 17/18 CASpringAnimation) ─
 
   /// Standard iOS critically damped spring used by Cupertino dialogs and
@@ -118,6 +138,11 @@ abstract final class McMotion {
     stiffness: 522.35,
     damping: 45.7099552,
   );
+
+  /// Underdamped momentum spring for gesture-released cards and sheets
+  /// (damping ratio 0.8, subtle overshoot only when propelled by a flick).
+  static final SpringDescription appleMomentum =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
 
   /// Stop tolerance paired with [appleStandard] to match iOS settle timing.
   static const Tolerance appleStandardTolerance = Tolerance(velocity: 0.03);
@@ -144,12 +169,15 @@ abstract final class McMotion {
       );
 
   /// Retargets [controller] (ideally [AnimationController.unbounded]) to
-  /// [target] with [spring], keeping its current value and velocity so an
-  /// interrupted animation never restarts from zero.
+  /// [target] with [spring], keeping its current value and velocity (or an
+  /// explicit gesture release [velocity]) so an interrupted animation never
+  /// restarts from zero.
   static void springTo(
     AnimationController controller,
     double target, {
     SpringDescription spring = springB,
+    double? velocity,
+    Tolerance? tolerance,
     bool reduceMotion = false,
   }) {
     if (reduceMotion) {
@@ -157,8 +185,48 @@ abstract final class McMotion {
       return;
     }
     controller.animateWith(
-      SpringSimulation(spring, controller.value, target, controller.velocity),
+      SpringSimulation(
+        spring,
+        controller.value,
+        target,
+        velocity ?? controller.velocity,
+        tolerance: tolerance ?? Tolerance.defaultTolerance,
+      ),
     );
+  }
+
+  /// Projects the resting offset of a gesture from its release velocity
+  /// (in logical pixels per second), matching Apple's *Designing Fluid
+  /// Interfaces* exponential deceleration formula.
+  ///
+  /// Use [decelerationRate] `0.998` for standard scroll/sheet momentum and
+  /// `0.99` for snappier snapping.
+  static double project(
+    double velocityPxPerSec, {
+    double decelerationRate = 0.998,
+  }) {
+    assert(decelerationRate > 0 && decelerationRate < 1);
+    return (velocityPxPerSec / 1000.0) *
+        decelerationRate /
+        (1.0 - decelerationRate);
+  }
+
+  /// Progressive rubber-band resistance for dragging past a boundary.
+  ///
+  /// [overshoot] is the raw signed distance past the boundary, [dimension] is
+  /// the reference extent (e.g. viewport height or sidebar min width), and
+  /// [constant] defaults to Apple's `0.55`.
+  static double rubberBand(
+    double overshoot,
+    double dimension, {
+    double constant = 0.55,
+  }) {
+    if (dimension <= 0 || overshoot == 0) return 0;
+    final absOvershoot = overshoot.abs();
+    final resisted =
+        (absOvershoot * dimension * constant) /
+        (dimension + constant * absOvershoot);
+    return overshoot.isNegative ? -resisted : resisted;
   }
 
   // ── List entrance ─────────────────────────────────────────────────────────

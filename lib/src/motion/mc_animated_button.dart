@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show kCupertinoButtonTapMoveSlop;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +50,7 @@ class _McAnimatedButtonState extends State<McAnimatedButton>
   bool _reduced = false;
   bool _pressed = false;
   bool _focused = false;
+  Offset? _pointerDownPosition;
   bool get _interactive =>
       widget.enabled && (widget.onTap != null || widget.onLongPress != null);
 
@@ -113,44 +116,62 @@ class _McAnimatedButtonState extends State<McAnimatedButton>
       child: Semantics(
         button: _interactive,
         enabled: widget.enabled,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: _interactive && widget.enableFeedback
-              ? (_) => _setPressed(true)
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _interactive && widget.enableFeedback
+              ? (event) => _pointerDownPosition = event.position
               : null,
-          onTapUp: _interactive && widget.enableFeedback
-              ? (_) => _setPressed(false)
-              : null,
-          onTapCancel: _interactive && widget.enableFeedback
-              ? () => _setPressed(false)
-              : null,
-          onTap: _interactive ? widget.onTap : null,
-          onLongPress: _interactive && widget.onLongPress != null
-              ? () {
-                  _setPressed(false);
-                  widget.onLongPress?.call();
+          onPointerMove: _interactive && widget.enableFeedback
+              ? (event) {
+                  final start = _pointerDownPosition;
+                  if (start == null || !_pressed) return;
+                  if ((event.position - start).distance >
+                      kCupertinoButtonTapMoveSlop) {
+                    _setPressed(false);
+                  }
                 }
               : null,
-          child: AnimatedBuilder(
-            animation: _scale,
-            builder: (context, child) =>
-                Transform.scale(scale: _scale.value, child: child),
-            child: AnimatedOpacity(
-              opacity: !widget.enabled
-                  ? McMotion.disabledOpacity
-                  : pressed
-                  ? widget.opacityOnPress
-                  : 1,
-              duration: duration,
-              curve: McMotion.easeOut,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(McRadii.sm),
-                  border: _focused
-                      ? Border.all(color: context.mc.primary, width: 2)
-                      : null,
+          onPointerUp: (_) => _pointerDownPosition = null,
+          onPointerCancel: (_) => _pointerDownPosition = null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: _interactive && widget.enableFeedback
+                ? (_) => _setPressed(true)
+                : null,
+            onTapUp: _interactive && widget.enableFeedback
+                ? (_) => _setPressed(false)
+                : null,
+            onTapCancel: _interactive && widget.enableFeedback
+                ? () => _setPressed(false)
+                : null,
+            onTap: _interactive ? widget.onTap : null,
+            onLongPress: _interactive && widget.onLongPress != null
+                ? () {
+                    _setPressed(false);
+                    widget.onLongPress?.call();
+                  }
+                : null,
+            child: AnimatedBuilder(
+              animation: _scale,
+              builder: (context, child) =>
+                  Transform.scale(scale: _scale.value, child: child),
+              child: AnimatedOpacity(
+                opacity: !widget.enabled
+                    ? McMotion.disabledOpacity
+                    : pressed
+                    ? widget.opacityOnPress
+                    : 1,
+                duration: duration,
+                curve: McMotion.easeOut,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(McRadii.sm),
+                    border: _focused
+                        ? Border.all(color: context.mc.primary, width: 2)
+                        : null,
+                  ),
+                  child: widget.child,
                 ),
-                child: widget.child,
               ),
             ),
           ),

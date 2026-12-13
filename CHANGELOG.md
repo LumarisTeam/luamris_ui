@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.7
+
+### Changed
+
+- 加入动效
+
 ## 0.5.6
 
 ### Changed

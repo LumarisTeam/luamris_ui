@@ -16,17 +16,12 @@ class ResponsiveDemo extends StatelessWidget {
         children: [
           _sectionTitle('当前断点信息', m),
           const SizedBox(height: 10),
-          McCard.elevated(
-            child: _BreakpointInfo(m: m),
-          ),
+          McCard.elevated(child: _BreakpointInfo(m: m)),
 
           const SizedBox(height: 24),
           _sectionTitle('McTwoPane 双栏布局', m),
           const SizedBox(height: 10),
-          Text(
-            '宽屏时左右并排，窄屏时上下堆叠。调整窗口宽度查看效果。',
-            style: m.textMuted,
-          ),
+          Text('宽屏时左右并排，窄屏时上下堆叠。调整窗口宽度查看效果。', style: m.textMuted),
           const SizedBox(height: 12),
           McCard.flat(
             child: SizedBox(
@@ -37,18 +32,14 @@ class ResponsiveDemo extends StatelessWidget {
                     color: m.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(m.radiusMd),
                   ),
-                  child: Center(
-                    child: Text('主内容区域', style: m.textMuted),
-                  ),
+                  child: Center(child: Text('主内容区域', style: m.textMuted)),
                 ),
                 secondary: Container(
                   decoration: BoxDecoration(
                     color: m.secondary,
                     borderRadius: BorderRadius.circular(m.radiusMd),
                   ),
-                  child: Center(
-                    child: Text('侧边栏', style: m.textMuted),
-                  ),
+                  child: Center(child: Text('侧边栏', style: m.textMuted)),
                 ),
               ),
             ),
@@ -57,9 +48,7 @@ class ResponsiveDemo extends StatelessWidget {
           const SizedBox(height: 24),
           _sectionTitle('响应式数值', m),
           const SizedBox(height: 10),
-          McCard.elevated(
-            child: _ResponsiveValues(m: m),
-          ),
+          McCard.elevated(child: _ResponsiveValues(m: m)),
         ],
       ),
     );
@@ -109,7 +98,14 @@ class _BreakpointInfo extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color)),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
             const SizedBox(height: 2),
             Text(label, style: m.textLabel),
           ],
@@ -128,19 +124,47 @@ class _ResponsiveValues extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _row(context, 'contentMaxWidth', McResponsive.contentMaxWidth(context).toStringAsFixed(0)),
+        _row(
+          context,
+          'contentMaxWidth',
+          McResponsive.contentMaxWidth(context).toStringAsFixed(0),
+        ),
         _divider(context),
-        _row(context, 'formMaxWidth', McResponsive.formMaxWidth(context).toStringAsFixed(0)),
+        _row(
+          context,
+          'formMaxWidth',
+          McResponsive.formMaxWidth(context).toStringAsFixed(0),
+        ),
         _divider(context),
-        _row(context, 'readableMaxWidth', McResponsive.readableMaxWidth(context).toStringAsFixed(0)),
+        _row(
+          context,
+          'readableMaxWidth',
+          McResponsive.readableMaxWidth(context).toStringAsFixed(0),
+        ),
         _divider(context),
-        _row(context, 'sheetMaxWidth', McResponsive.sheetMaxWidth(context).toStringAsFixed(0)),
+        _row(
+          context,
+          'sheetMaxWidth',
+          McResponsive.sheetMaxWidth(context).toStringAsFixed(0),
+        ),
         _divider(context),
-        _row(context, 'sidePaneWidth', McResponsive.sidePaneWidth(context).toStringAsFixed(0)),
+        _row(
+          context,
+          'sidePaneWidth',
+          McResponsive.sidePaneWidth(context).toStringAsFixed(0),
+        ),
         _divider(context),
-        _row(context, 'horizontalPadding', McResponsive.horizontalPadding(context).toStringAsFixed(0)),
+        _row(
+          context,
+          'horizontalPadding',
+          McResponsive.horizontalPadding(context).toStringAsFixed(0),
+        ),
         _divider(context),
-        _row(context, 'listColumnCount', McResponsive.listColumnCount(context).toString()),
+        _row(
+          context,
+          'listColumnCount',
+          McResponsive.listColumnCount(context).toString(),
+        ),
       ],
     );
   }
@@ -151,14 +175,24 @@ class _ResponsiveValues extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: m.textBody)),
-          Text(value, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: m.primary)),
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              color: m.primary,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _divider(BuildContext context) {
-    return Container(height: 1, color: context.mc.border.withValues(alpha: 0.4));
+    return Container(
+      height: 1,
+      color: context.mc.border.withValues(alpha: 0.4),
+    );
   }
 }
 

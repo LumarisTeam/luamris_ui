@@ -341,7 +341,7 @@ class _SheetSurfaceState extends State<_SheetSurface>
     _extent.value = next;
   }
 
-  double _snapTarget(double velocity) {
+  double _snapTarget(double velocity, double availableHeight) {
     if (velocity < -_flingVelocity) {
       return widget.detents.firstWhere(
         (height) => height > _extent.value,
@@ -354,9 +354,17 @@ class _SheetSurfaceState extends State<_SheetSurface>
         orElse: () => _minExtent,
       );
     }
+    // Use Apple's exponential deceleration projection so gentle flicks carry
+    // momentum to the detent the user is throwing toward.
+    final projectedExtent = availableHeight > 0
+        ? _extent.value +
+              McMotion.project(-velocity, decelerationRate: 0.99) /
+                  availableHeight
+        : _extent.value;
     var nearest = _minExtent;
     for (final height in widget.detents.skip(1)) {
-      if ((height - _extent.value).abs() < (nearest - _extent.value).abs()) {
+      if ((height - projectedExtent).abs() <
+          (nearest - projectedExtent).abs()) {
         nearest = height;
       }
     }
@@ -395,7 +403,7 @@ class _SheetSurfaceState extends State<_SheetSurface>
 
   void _onDragEnd(double velocity, double availableHeight) {
     if (_pointerCancelled) {
-      _settleTo(_snapTarget(0), 0, availableHeight);
+      _settleTo(_snapTarget(0, availableHeight), 0, availableHeight);
       return;
     }
     if (_extent.value > _maxExtent) {
@@ -410,7 +418,11 @@ class _SheetSurfaceState extends State<_SheetSurface>
       Navigator.of(context).pop();
       return;
     }
-    _settleTo(_snapTarget(velocity), velocity, availableHeight);
+    _settleTo(
+      _snapTarget(velocity, availableHeight),
+      velocity,
+      availableHeight,
+    );
   }
 
   Widget _wrapVerticalDrag(double availableHeight, Widget child) {
@@ -445,9 +457,7 @@ class _SheetSurfaceState extends State<_SheetSurface>
           height: 5,
           decoration: ShapeDecoration(
             color: widget.grabberColor,
-            shape: McSmoothCorners.shape(
-              BorderRadius.circular(McRadii.handle),
-            ),
+            shape: McSmoothCorners.shape(BorderRadius.circular(McRadii.handle)),
           ),
         ),
       ),

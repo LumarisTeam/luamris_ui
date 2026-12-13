@@ -17,6 +17,7 @@ import 'sidebar_demo.dart';
 import 'toolbar_demo.dart';
 import 'skeleton_demo.dart';
 import 'motion_demo.dart';
+import 'cupertino_hig_demo.dart';
 
 typedef _DemoEntry = ({
   IconData icon,
@@ -143,6 +144,12 @@ class _HomePageState extends State<HomePage> {
           subtitle: 'McResponsive · McTwoPane',
           page: ResponsiveDemo(),
         ),
+        (
+          icon: CupertinoIcons.device_phone_portrait,
+          title: 'Cupertino HIG 规范',
+          subtitle: 'Sheet 堆叠 · 分段控制 · 上下文菜单 · 自适应壳',
+          page: CupertinoHigDemo(),
+        ),
       ],
     ),
   ];
@@ -155,6 +162,7 @@ class _HomePageState extends State<HomePage> {
   ];
 
   int _selectedIndex = 0;
+  String _searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
@@ -201,13 +209,39 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildCatalog(BuildContext context) {
     final m = context.mc;
+    final query = _searchQuery.toLowerCase();
+    final filteredGroups = [
+      for (final group in _groups)
+        (
+          title: group.title,
+          entries: [
+            for (final entry in group.entries)
+              if (query.isEmpty ||
+                  entry.title.toLowerCase().contains(query) ||
+                  entry.subtitle.toLowerCase().contains(query))
+                entry,
+          ],
+        ),
+    ].where((g) => g.entries.isNotEmpty).toList();
+
     return McPageScaffold(
       title: 'Luamris UI',
       maxContentWidth: 640,
+      searchConfig: McPageSearchConfig(
+        placeholder: '搜索组件与规范…',
+        cancelText: '取消',
+        onChanged: (value) => setState(() => _searchQuery = value.trim()),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final group in _groups) ...[
+          if (filteredGroups.isEmpty)
+            const McEmpty.placeholder(
+              icon: CupertinoIcons.search,
+              title: '未找到匹配的组件',
+              description: '请尝试其他关键词',
+            ),
+          for (final group in filteredGroups) ...[
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 12, bottom: 8),
               child: Semantics(
@@ -215,39 +249,27 @@ class _HomePageState extends State<HomePage> {
                 child: Text(group.title, style: m.textSection),
               ),
             ),
-            McCard.grouped(
-              child: Column(
-                children: [
-                  for (final (index, entry) in group.entries.indexed) ...[
-                    if (index > 0)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 62),
-                        child: SizedBox(
-                          height: 0.5,
-                          width: double.infinity,
-                          child: ColoredBox(color: m.separator),
-                        ),
+            McCard.groupedList(
+              dividerIndent: 62,
+              children: [
+                for (final entry in group.entries)
+                  McListTile(
+                    leading: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: m.primarySoft,
+                        borderRadius: BorderRadius.circular(m.radiusControl),
                       ),
-                    McListTile(
-                      leading: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: m.primarySoft,
-                          borderRadius: BorderRadius.circular(m.radiusControl),
-                        ),
-                        child: Icon(entry.icon, color: m.primary, size: 18),
-                      ),
-                      title: Text(entry.title),
-                      subtitle: Text(entry.subtitle),
-                      showChevron: true,
-                      onTap: () => Navigator.of(context).push(
-                        CupertinoPageRoute<void>(builder: (_) => entry.page),
-                      ),
+                      child: Icon(entry.icon, color: m.primary, size: 18),
                     ),
-                  ],
-                ],
-              ),
+                    title: Text(entry.title),
+                    subtitle: Text(entry.subtitle),
+                    showChevron: true,
+                    onTap: () => Navigator.of(context)
+                        .push(McPageRoute<void>(builder: (_) => entry.page)),
+                  ),
+              ],
             ),
             const SizedBox(height: 24),
           ],

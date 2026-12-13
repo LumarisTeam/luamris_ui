@@ -22,29 +22,33 @@ class AvatarsDemo extends StatelessWidget {
               children: [
                 Text('传入 NetworkImage 即可加载远程头像', style: m.textMuted),
                 const SizedBox(height: 12),
-                Wrap(spacing: 12, runSpacing: 12, children: const [
-                  McAvatar(
-                    image: NetworkImage(
-                      'https://api.dicebear.com/9.x/avataaars/png?seed=Felix',
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: const [
+                    McAvatar(
+                      image: NetworkImage(
+                        'https://api.dicebear.com/9.x/avataaars/png?seed=Felix',
+                      ),
+                      name: 'Felix',
+                      size: 48,
                     ),
-                    name: 'Felix',
-                    size: 48,
-                  ),
-                  McAvatar(
-                    image: NetworkImage(
-                      'https://api.dicebear.com/9.x/avataaars/png?seed=Aneka',
+                    McAvatar(
+                      image: NetworkImage(
+                        'https://api.dicebear.com/9.x/avataaars/png?seed=Aneka',
+                      ),
+                      name: 'Aneka',
+                      size: 48,
                     ),
-                    name: 'Aneka',
-                    size: 48,
-                  ),
-                  McAvatar(
-                    image: NetworkImage(
-                      'https://api.dicebear.com/9.x/avataaars/png?seed=Salem',
+                    McAvatar(
+                      image: NetworkImage(
+                        'https://api.dicebear.com/9.x/avataaars/png?seed=Salem',
+                      ),
+                      name: 'Salem',
+                      size: 48,
                     ),
-                    name: 'Salem',
-                    size: 48,
-                  ),
-                ]),
+                  ],
+                ),
               ],
             ),
           ),
@@ -56,31 +60,38 @@ class AvatarsDemo extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('支持任意 ImageProvider，如 NetworkImage、AssetImage', style: m.textMuted),
+                Text(
+                  '支持任意 ImageProvider，如 NetworkImage、AssetImage',
+                  style: m.textMuted,
+                ),
                 const SizedBox(height: 12),
-                Wrap(spacing: 12, runSpacing: 12, children: const [
-                  McAvatar(
-                    image: NetworkImage(
-                      'https://api.dicebear.com/9.x/lorelei/png?seed=Jack',
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: const [
+                    McAvatar(
+                      image: NetworkImage(
+                        'https://api.dicebear.com/9.x/lorelei/png?seed=Jack',
+                      ),
+                      name: 'Jack',
+                      size: 48,
                     ),
-                    name: 'Jack',
-                    size: 48,
-                  ),
-                  McAvatar(
-                    image: NetworkImage(
-                      'https://api.dicebear.com/9.x/bottts/png?seed=Mia',
+                    McAvatar(
+                      image: NetworkImage(
+                        'https://api.dicebear.com/9.x/bottts/png?seed=Mia',
+                      ),
+                      name: 'Mia',
+                      size: 48,
                     ),
-                    name: 'Mia',
-                    size: 48,
-                  ),
-                  McAvatar(
-                    image: NetworkImage(
-                      'https://api.dicebear.com/9.x/adventurer/png?seed=Leo',
+                    McAvatar(
+                      image: NetworkImage(
+                        'https://api.dicebear.com/9.x/adventurer/png?seed=Leo',
+                      ),
+                      name: 'Leo',
+                      size: 48,
                     ),
-                    name: 'Leo',
-                    size: 48,
-                  ),
-                ]),
+                  ],
+                ),
               ],
             ),
           ),
@@ -94,11 +105,15 @@ class AvatarsDemo extends StatelessWidget {
               children: [
                 Text('无图片或加载失败时显示首字母', style: m.textMuted),
                 const SizedBox(height: 12),
-                Wrap(spacing: 12, runSpacing: 12, children: const [
-                  McAvatar(name: '王小明', size: 48),
-                  McAvatar(name: 'Alice', size: 48),
-                  McAvatar(name: 'Bob Chen', size: 48),
-                ]),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: const [
+                    McAvatar(name: '王小明', size: 48),
+                    McAvatar(name: 'Alice', size: 48),
+                    McAvatar(name: 'Bob Chen', size: 48),
+                  ],
+                ),
               ],
             ),
           ),
