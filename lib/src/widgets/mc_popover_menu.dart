@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,7 @@ class McPopoverMenuItem<T> {
 /// * flips above the trigger when there is not enough room below;
 /// * flips / shifts horizontally to stay inside the safe area;
 /// * becomes scrollable when the available vertical space is too short;
+/// * previews rows while dragging and selects on release (drag outside to cancel);
 /// * supports keyboard navigation and closes on Escape, outside tap or selection.
 ///
 /// ```dart
@@ -110,7 +112,7 @@ class McPopoverMenu<T> extends StatefulWidget {
   /// Menu entries, rendered in order.
   final List<McPopoverMenuItem<T>> items;
 
-  /// Called with the tapped entry's value, then the menu closes.
+  /// Called with the tapped or drag-selected entry's value, then the menu closes.
   final ValueChanged<T> onSelected;
 
   /// The widget that opens the menu. It should not handle taps itself.
@@ -174,7 +176,8 @@ class McPopoverMenu<T> extends StatefulWidget {
   /// the menu on long press).
   final bool openOnTap;
 
-  /// Whether a long press on [child] opens the menu.
+  /// Whether a long press on [child] opens the menu. Keep holding and slide
+  /// onto an enabled row, then release to select it.
   final bool openOnLongPress;
 
   /// Notifies the trigger when the menu starts opening or closing, e.g. to
@@ -204,6 +207,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
 
   final LayerLink _layerLink = LayerLink();
   final GlobalKey _triggerKey = GlobalKey();
+  final GlobalKey _panelKey = GlobalKey();
   late final FocusNode _triggerFocus = FocusNode(
     debugLabel: 'Popover trigger',
     onKeyEvent: _onTriggerKey,
@@ -221,6 +225,68 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
   bool _showTriggerFocus = false;
   bool _closing = false;
   bool _instant = false;
+  int? _selectionPointer;
+  Offset? _pointerStart;
+  bool _dragging = false;
+  bool _scrolling = false;
+
+  void _resetDrag() {
+    _selectionPointer = null;
+    _pointerStart = null;
+    _dragging = false;
+    _scrolling = false;
+  }
+
+  void _updateDrag(Offset position) {
+    if (_entry == null || _closing || !widget.enabled) return;
+    final panel = _panelKey.currentContext?.findRenderObject() as RenderBox?;
+    int? active;
+    if (panel != null &&
+        panel.attached &&
+        (Offset.zero & panel.size).contains(panel.globalToLocal(position))) {
+      for (var index = 0; index < widget.items.length; index++) {
+        if (!_isEnabledAt(index) || index >= _rowKeys.length) continue;
+        final row =
+            _rowKeys[index].currentContext?.findRenderObject() as RenderBox?;
+        if (row != null &&
+            row.attached &&
+            (Offset.zero & row.size).contains(row.globalToLocal(position))) {
+          active = index;
+          break;
+        }
+      }
+    }
+    if (_activeIndex == active) return;
+    _activeIndex = active;
+    if (active != null) McHaptics.selection();
+    _entry?.markNeedsBuild();
+  }
+
+  void _endDrag() {
+    final index = _dragging && !_scrolling ? _activeIndex : null;
+    final wasDragging = _dragging;
+    _resetDrag();
+    if (!wasDragging) return;
+    _activeIndex = null;
+    _entry?.markNeedsBuild();
+    if (index != null && _isEnabledAt(index)) _select(widget.items[index]);
+  }
+
+  void _cancelDrag() {
+    _resetDrag();
+    _activeIndex = null;
+    _entry?.markNeedsBuild();
+  }
+
+  void _onSelectionMove(PointerMoveEvent event) {
+    if (_selectionPointer != event.pointer || _scrolling) return;
+    if (!_dragging &&
+        (event.position - _pointerStart!).distance <= kTouchSlop) {
+      return;
+    }
+    _dragging = true;
+    _updateDrag(event.position);
+  }
 
   @override
   void initState() {
@@ -410,6 +476,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
   }
 
   void _finishClose() {
+    _resetDrag();
     _detachRoute();
     _entry?.remove();
     _entry = null;
@@ -793,18 +860,49 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
       );
     });
 
-    final content = ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: geometry.maxHeight),
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context)
-            .copyWith(scrollbars: false, overscroll: false),
-        child: SingleChildScrollView(
-          physics: const ClampingScrollPhysics(),
-          padding: widget.padding,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: rows,
+    final content = Listener(
+      key: _panelKey,
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) {
+        if (_selectionPointer != null) return;
+        _selectionPointer = event.pointer;
+        _pointerStart = event.position;
+        _dragging = false;
+        _scrolling = false;
+      },
+      onPointerMove: _onSelectionMove,
+      onPointerUp: (event) {
+        if (_selectionPointer != event.pointer) return;
+        if (_dragging && !_scrolling) _updateDrag(event.position);
+        _endDrag();
+      },
+      onPointerCancel: (event) {
+        if (_selectionPointer == event.pointer) _cancelDrag();
+      },
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (notification) {
+          if (_selectionPointer != null &&
+              (notification.scrollDelta ?? 0) != 0) {
+            _scrolling = true;
+            _activeIndex = null;
+            _entry?.markNeedsBuild();
+          }
+          return false;
+        },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: geometry.maxHeight),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false, overscroll: false),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: widget.padding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: rows,
+              ),
+            ),
           ),
         ),
       ),
@@ -878,7 +976,24 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: interactive && widget.openOnTap ? _toggle : null,
-            onLongPress: interactive && widget.openOnLongPress ? _toggle : null,
+            onLongPressStart: interactive && widget.openOnLongPress
+                ? (_) {
+                    _toggle();
+                    _dragging = _entry != null && !_closing;
+                  }
+                : null,
+            onLongPressMoveUpdate: interactive && widget.openOnLongPress
+                ? (details) => _updateDrag(details.globalPosition)
+                : null,
+            onLongPressEnd: interactive && widget.openOnLongPress
+                ? (details) {
+                    _updateDrag(details.globalPosition);
+                    _endDrag();
+                  }
+                : null,
+            onLongPressCancel: interactive && widget.openOnLongPress
+                ? _cancelDrag
+                : null,
             child: DecoratedBox(
               key: _triggerKey,
               position: DecorationPosition.foreground,
@@ -979,7 +1094,7 @@ class _McPopoverMenuRowState extends State<_McPopoverMenuRow> {
     final Color background;
     if (!enabled) {
       background = const Color(0x00000000);
-    } else if (_pressed) {
+    } else if (_pressed || widget.highlighted) {
       background = m.selectionFill;
     } else if (widget.selected) {
       background = m.primary.withValues(alpha: _hovered ? 0.16 : 0.10);

@@ -316,6 +316,35 @@ final name = await showMcInputDialog(
 
 > 需要 iOS 原生动作表时，直接使用 Flutter 的 `showCupertinoModalPopup` + `CupertinoActionSheet`。
 
+### 元素左右滑动
+
+用 `McSwipeAction` 包裹列表行或卡片。右滑露出 `leftActions`，左滑露出
+`rightActions`（始终指物理左右方向），可只配置一侧。滑动只展开按钮，点击按钮才执行回调并收起；删除、确认和数据更新由业务方处理。
+
+```dart
+McSwipeAction(
+  key: ValueKey(item.id),
+  leftActions: [
+    McSwipeActionItem(
+      label: '已读',
+      icon: CupertinoIcons.check_mark,
+      onPressed: () => markRead(item),
+    ),
+  ],
+  rightActions: [
+    McSwipeActionItem(
+      label: '删除',
+      icon: CupertinoIcons.trash,
+      isDestructive: true,
+      onPressed: () => confirmDelete(item),
+    ),
+  ],
+  child: McListTile(title: Text(item.title)),
+)
+```
+
+支持 `enabled`、`actionWidth`、`borderRadius` 和颜色配置。父级需提供有限宽度；建议每侧 1–2 个按钮。点击展开后的内容或组件外部可收起。读屏可直接调用语义操作，无需滑动；开启减少动态效果时松手直接吸附。
+
 ### 下拉菜单 — `McPopoverMenu`
 
 iOS 原生菜单风格的下拉列表。基于 `OverlayEntry` +
@@ -324,6 +353,8 @@ iOS 原生菜单风格的下拉列表。基于 `OverlayEntry` +
 - 点击触发控件在附近弹出，点击外部或选中后关闭
 - 下方空间不足时自动翻到上方；左右越界时自动翻转 / 平移；空间过小时内部可滚动
 - 支持选中勾选、危险项、禁用项、图标
+- 展开后按住滑动可预览高亮，松手选中；移出菜单或滑到禁用项时松手不提交。长列表优先滚动，滚动松手不会误选
+- 启用 `openOnLongPress` 后，可从入口长按展开并连续滑入选项，松手选中
 - 菜单宽度、圆角、背景、阴影、动画均可自定义
 - `matchTriggerWidth` 让菜单与触发控件等宽，适合下拉选择框
 

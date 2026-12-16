@@ -14,6 +14,38 @@ class ListTilesDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _sectionTitle('左右滑动 McSwipeAction', m),
+          const SizedBox(height: 10),
+          McSwipeAction(
+            leftActions: [
+              McSwipeActionItem(
+                label: '已读',
+                icon: CupertinoIcons.check_mark,
+                backgroundColor: m.success,
+                onPressed: () => _showToast(context, '已标记为已读'),
+              ),
+            ],
+            rightActions: [
+              McSwipeActionItem(
+                label: '收藏',
+                icon: CupertinoIcons.star,
+                onPressed: () => _showToast(context, '已收藏'),
+              ),
+              McSwipeActionItem(
+                label: '删除',
+                icon: CupertinoIcons.trash,
+                isDestructive: true,
+                onPressed: () => _showToast(context, '点击了删除操作'),
+              ),
+            ],
+            child: McListTile(
+              leading: const McAvatar(name: '通知', size: 40),
+              title: const Text('校园活动提醒'),
+              subtitle: const Text('右滑标记已读，左滑收藏或删除'),
+              onTap: () => _showToast(context, '打开通知'),
+            ),
+          ),
+          const SizedBox(height: 24),
           _sectionTitle('完整配置', m),
           const SizedBox(height: 10),
           McCard.grouped(

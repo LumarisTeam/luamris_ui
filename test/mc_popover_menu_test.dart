@@ -14,6 +14,113 @@ Widget _app(Widget child) {
 }
 
 void main() {
+  for (final target in ['选项 C', '禁用项', '外部', '取消']) {
+    testWidgets('drag previews and releases on $target', (tester) async {
+      final selected = <String>[];
+      await tester.pumpWidget(
+        _app(
+          Center(
+            child: McPopoverMenu<String>(
+              items: const [
+                McPopoverMenuItem(value: 'a', label: '选项 A'),
+                McPopoverMenuItem(value: 'b', label: '禁用项', enabled: false),
+                McPopoverMenuItem(value: 'c', label: '选项 C'),
+              ],
+              onSelected: selected.add,
+              child: _trigger(),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('选项 A')),
+      );
+      await gesture.moveTo(tester.getCenter(find.text('选项 C')));
+      await tester.pump();
+      expect(selected, isEmpty);
+      if (target == '外部') {
+        await gesture.moveTo(const Offset(20, 20));
+      } else if (target == '禁用项') {
+        await gesture.moveTo(tester.getCenter(find.text('禁用项')));
+      }
+      if (target == '取消') {
+        await gesture.cancel();
+      } else {
+        await gesture.up();
+      }
+      await tester.pumpAndSettle();
+      expect(selected, target == '选项 C' ? ['c'] : isEmpty);
+      expect(
+        find.text('选项 A'),
+        target == '选项 C' ? findsNothing : findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('long press trigger can slide into an upward menu', (
+    tester,
+  ) async {
+    final selected = <String>[];
+    await tester.pumpWidget(
+      _app(
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: McPopoverMenu<String>(
+            openOnLongPress: true,
+            items: const [
+              McPopoverMenuItem(value: 'a', label: '选项 A'),
+              McPopoverMenuItem(value: 'b', label: '选项 B'),
+            ],
+            onSelected: selected.add,
+            child: _trigger(),
+          ),
+        ),
+      ),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('打开')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    await gesture.moveTo(tester.getCenter(find.text('选项 A')));
+    await tester.pump();
+    expect(selected, isEmpty);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(selected, ['a']);
+  });
+
+  testWidgets('scrolling a long menu does not select on release', (
+    tester,
+  ) async {
+    final selected = <int>[];
+    await tester.pumpWidget(
+      _app(
+        Align(
+          alignment: Alignment.topCenter,
+          child: McPopoverMenu<int>(
+            items: List.generate(
+              30,
+              (i) => McPopoverMenuItem(value: i, label: '条目 $i'),
+            ),
+            onSelected: selected.add,
+            child: _trigger(),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    final before = tester.getTopLeft(find.text('条目 5'));
+    await tester.drag(find.text('条目 5'), const Offset(0, -150));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('条目 5')).dy, lessThan(before.dy));
+    expect(selected, isEmpty);
+    expect(find.text('条目 5'), findsOneWidget);
+  });
+
   testWidgets('reopens while closing and after rebuilding the trigger', (
     tester,
   ) async {

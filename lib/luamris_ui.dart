@@ -17,6 +17,7 @@ export 'src/widgets/mc_card.dart';
 export 'src/widgets/mc_context_menu.dart';
 export 'src/widgets/mc_event_tile.dart';
 export 'src/widgets/mc_list_tile.dart';
+export 'src/widgets/mc_swipe_action.dart';
 export 'src/widgets/mc_menu.dart';
 export 'src/widgets/mc_popover_menu.dart';
 export 'src/widgets/mc_badge.dart';
