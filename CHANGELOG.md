@@ -2,9 +2,27 @@
 
 ## 0.5.7
 
+### Added
+
+- `McSwipeAction`：列表行与卡片左右滑动操作，滑动只露出按钮、点击才执行；支持长按菜单、语义操作与减少动态效果。
+- `McFormSection` / `McFormRow`：Apple HIG 分组表单，内含 `McField` 自动切换为无边框分组样式，支持统一标签列宽。
+- `McContextMenu`：Cupertino 上下文菜单预览与锚定次要点按操作。
+- `McSegmentedControl`：基于 `CupertinoSlidingSegmentedControl` 的主题化分段控件，带选择触觉反馈。
+- `McEventTile`：日程、课程、考试等事件列表行，含色条与结构化元数据。
+- `McSheetRoute` / `showMcSheet`：手机端原生卡片式模态页，平板与桌面端居中玻璃窗口。
+- `McAdaptiveNavigationShell`：按窗口宽度在底部 TabBar 与侧边栏之间自动切换。
+- `McPageRoute`：遵循 Apple HIG 推入/返回物理的页面路由，支持减少动态效果。
+- `McHaptics`：统一的四级触觉反馈助手，仅在移动端触发。
+- `McSpacing`：Apple 8 点网格间距与结构化布局令牌。
+- 新增 Cupertino HIG 示例页。
+
 ### Changed
 
-- 加入动效
+- 加入动效，并统一各交互组件的触觉反馈。
+- `McCard` 改为平面样式。
+- `McField` 与 `McFormRow` 调整最小高度和内边距。
+- `McPopoverMenu` 支持按住滑动预览高亮与长按展开连续选择；`McSegmentedControl` 的 `thumbColor` 更适应背景。
+- `McPopoverMenu` 与 `McSheetRoute` 改进系统填充与滚动控制。
 
 ## 0.5.6
 
