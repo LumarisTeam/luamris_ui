@@ -341,8 +341,12 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('Copy').hitTestable(), findsOneWidget);
-          expect(find.text('Preview content').hitTestable(), findsOneWidget);
-          final preview = tester.getRect(find.byType(McCard).hitTestable());
+          expect(find.text('Preview content').hitTestable(), findsNothing);
+          final previewBox = find.byType(FittedBox).hitTestable();
+          expect(previewBox, findsOneWidget);
+          final preview = tester.getRect(
+            find.descendant(of: previewBox, matching: find.byType(McCard)),
+          );
           expect(preview.width, lessThanOrEqualTo(source.width + 0.1));
           expect(preview.left, greaterThanOrEqualTo(0));
           expect(preview.right, lessThanOrEqualTo(width));
@@ -360,6 +364,58 @@ void main() {
         },
       );
     }
+
+    testWidgets('McContextMenu blocks child tap while preview is open', (
+      tester,
+    ) async {
+      var cardTapped = 0;
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 140,
+                height: 80,
+                child: McContextMenu(
+                  actions: [
+                    McContextMenuAction(label: 'Settings', onPressed: () {}),
+                  ],
+                  child: McCard.elevated(
+                    onPressed: () => cardTapped++,
+                    child: const Center(child: Text('Action')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Action')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pumpAndSettle();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Settings'), findsOneWidget);
+      expect(cardTapped, 0);
+
+      await tester.tap(find.text('Action').last, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(cardTapped, 0);
+      expect(find.text('Settings'), findsOneWidget);
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsNothing);
+
+      await tester.tap(find.text('Action'));
+      await tester.pumpAndSettle();
+      expect(cardTapped, 1);
+    });
 
     testWidgets('McContextMenu opens anchored actions on secondary tap', (
       tester,

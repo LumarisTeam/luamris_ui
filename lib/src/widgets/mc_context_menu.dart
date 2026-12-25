@@ -156,13 +156,22 @@ class _McContextMenuState extends State<McContextMenu> {
           actions: _actions(context),
           builder: (previewContext, animation) {
             final size = _sourceSize;
-            if (size == null || animation.isDismissed) return widget.child;
+            if (animation.isDismissed) return widget.child;
+            // Block child taps/focus in the preview overlay while keeping hit
+            // testing enabled for CupertinoContextMenu's drag-to-dismiss.
+            final nonInteractivePreview = AbsorbPointer(
+              child: ExcludeFocus(child: preview),
+            );
+            if (size == null) return nonInteractivePreview;
             // The default preview uses an unconstrained FittedBox child. Give
             // expanding cards finite bounds, and never grow a full-width card
             // beyond its original inset. Smaller viewports can scale it down.
             return FittedBox(
               fit: BoxFit.scaleDown,
-              child: SizedBox.fromSize(size: size, child: preview),
+              child: SizedBox.fromSize(
+                size: size,
+                child: nonInteractivePreview,
+              ),
             );
           },
         ),
