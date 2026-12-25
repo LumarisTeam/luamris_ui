@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1
+
+### Fixed
+
+- `McContextMenu`：未使用液态玻璃时，长按打开的预览不再响应卡片自身的点击和焦点。
+
 ## 0.6.0
 
 iOS 26 及以上默认使用液态玻璃，其他设备保持毛玻璃或 Cupertino 外观。要全部保留毛玻璃，用 `McGlassTheme(style: McGlassStyle.frosted)` 包住应用。
