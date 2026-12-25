@@ -100,6 +100,29 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('large-title frosted backdrop stays hidden at rest and appears on scroll', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      McGlassTheme(
+        style: McGlassStyle.frosted,
+        child: McPageScaffold(title: 'Courses', child: _rows(30)),
+      ),
+    );
+    expect(find.byType(McFrostedBar), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(find.byType(McFrostedBar), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 240));
+    await tester.pumpAndSettle();
+    expect(find.byType(McFrostedBar), findsNothing);
+  });
+
   testWidgets('a jump far down also collapses the large title', (tester) async {
     await _pump(tester, McPageScaffold(title: 'Courses', child: _rows(90)));
     tester

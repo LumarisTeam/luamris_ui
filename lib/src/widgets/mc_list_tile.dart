@@ -88,7 +88,7 @@ class McListTile extends StatelessWidget {
         legacyPadding ??
         EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: inSection || subtitle == null ? 14 : 10,
+          vertical: subtitle == null ? 14 : 10,
         );
 
     final effectiveTitleStyle = TextStyle(

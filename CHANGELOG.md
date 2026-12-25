@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.2
+
+### Fixed
+
+- `McPageScaffold` / `McAppBar` / `McScrollEdge`：大标题模式在非液态玻璃（毛玻璃）且页面未滚动时隐藏顶栏毛玻璃背景，避免下方大标题向上渗出灰影；开始滚动后平滑淡入。
+- `McListTile`：修复在 `McSection` 分组内带副标题的行仍强制使用 `14pt` 上下内边距的问题，统一为有副标题时 `10pt`、无副标题时 `14pt`。
+
 ## 0.6.1
 
 ### Fixed

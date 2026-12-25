@@ -247,6 +247,7 @@ class _McPageScaffoldState extends State<McPageScaffold> {
               onBackPressed: widget.onBackPressed,
               actions: trailing == null ? widget.actions : [trailing],
               bottom: widget.bottom,
+              hideFrostedAtRest: _hasLargeTitle,
             )
           : null,
       bottomNavigationBar: widget.bottomNavigationBar,

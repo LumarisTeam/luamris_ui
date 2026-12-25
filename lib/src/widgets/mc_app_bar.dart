@@ -25,6 +25,7 @@ class McAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.showBackButton,
     this.onBackPressed,
     this.translucent = true,
+    this.hideFrostedAtRest = false,
     this.showBottomBorder = false,
     this.isMainPage = false,
     this.centerTitle,
@@ -47,6 +48,10 @@ class McAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Whether to draw the frosted bar or scroll edge. Ignored when
   /// [backgroundColor] is set.
   final bool translucent;
+
+  /// When true and Liquid Glass is off, omits the frosted backdrop until
+  /// content scrolls underneath (used for large-title pages).
+  final bool hideFrostedAtRest;
   final bool showBottomBorder;
 
   /// Main tab pages have no back button and a leading title that lines up with
@@ -146,6 +151,7 @@ class McAppBar extends StatelessWidget implements PreferredSizeWidget {
           // A fade would mix page text with the tabs in [bottom].
           : bottom == null
           ? McScrollEdge(
+              hideFallbackAtRest: hideFrostedAtRest,
               fallback: McFrostedBar(showBottomBorder: showBottomBorder),
             )
           : McFrostedBar(showBottomBorder: showBottomBorder),

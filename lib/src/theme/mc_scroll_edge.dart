@@ -19,6 +19,7 @@ class McScrollEdge extends StatefulWidget {
     this.color,
     this.maxSigma = 16,
     this.fallback = const SizedBox.expand(),
+    this.hideFallbackAtRest = false,
   });
 
   /// Page color the content fades into. Defaults to the scaffold background.
@@ -28,6 +29,10 @@ class McScrollEdge extends StatefulWidget {
   /// Shown without Liquid Glass. Pass it here instead of swapping widgets, so
   /// the scroll state is still known when the style changes.
   final Widget fallback;
+
+  /// When true, [fallback] stays absent until content scrolls under the edge,
+  /// avoiding backdrop blur bleeding upward from large titles at rest.
+  final bool hideFallbackAtRest;
 
   @override
   State<McScrollEdge> createState() => _McScrollEdgeState();
@@ -91,7 +96,18 @@ class _McScrollEdgeState extends State<McScrollEdge> {
 
   @override
   Widget build(BuildContext context) {
-    if (!McGlassTheme.isLiquid(context)) return widget.fallback;
+    if (!McGlassTheme.isLiquid(context)) {
+      if (!widget.hideFallbackAtRest) return widget.fallback;
+      return IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: _visible ? 1 : 0),
+          duration: const Duration(milliseconds: 180),
+          builder: (context, t, _) => t == 0
+              ? const SizedBox.expand()
+              : Opacity(opacity: t, child: widget.fallback),
+        ),
+      );
+    }
     final tint = widget.color ?? Theme.of(context).scaffoldBackgroundColor;
     return IgnorePointer(
       child: TweenAnimationBuilder<double>(
