@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luamris_ui/luamris_ui.dart';
+import 'package:luamris_ui/src/widgets/mc_section_rows.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -63,8 +64,14 @@ void main() {
       expect(find.text('座位 12'), findsOneWidget);
       expect(find.byType(InkWell), findsNothing);
 
-      final divider = tester.widget<Divider>(find.byType(Divider));
-      expect(divider.indent, 37.0);
+      final rows = tester.allRenderObjects
+          .whereType<RenderMcSectionRows>()
+          .toSet()
+          .single;
+      expect(
+        rows.localToGlobal(rows.separators.single.topLeft).dx,
+        tester.getTopLeft(find.text('高等数学')).dx,
+      );
 
       await tester.tap(find.text('高等数学'));
       await tester.pumpAndSettle();

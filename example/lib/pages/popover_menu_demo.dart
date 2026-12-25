@@ -28,13 +28,12 @@ class _PopoverMenuDemoState extends State<PopoverMenuDemo> {
     final m = context.mc;
 
     return McPageScaffold(
-      title: '下拉菜单 McPopoverMenu',
+      title: '菜单',
       navigationBarStyle: McNavigationBarStyle.compact,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('下拉选择（跟随宽度 + 勾选）', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('下拉选择（跟随宽度 + 勾选）')),
           McPopoverMenu<int>(
             items: [
               for (var i = 0; i < _terms.length; i++)
@@ -53,8 +52,7 @@ class _PopoverMenuDemoState extends State<PopoverMenuDemo> {
           Text('展开后滑动切换，松手选中；也可长按入口后直接滑入选项。', style: m.textMuted),
 
           const SizedBox(height: 28),
-          _sectionTitle('操作菜单（图标 + 危险色）', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('操作菜单（图标 + 危险色）')),
           Align(
             alignment: Alignment.centerLeft,
             child: McPopoverMenu<String>(
@@ -88,8 +86,7 @@ class _PopoverMenuDemoState extends State<PopoverMenuDemo> {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('自定义宽度 / 圆角 / 背景 / 动画', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('自定义宽度 / 圆角 / 背景 / 动画')),
           McPopoverMenu<String>(
             width: 244,
             radius: McRadii.tile,
@@ -113,15 +110,15 @@ class _PopoverMenuDemoState extends State<PopoverMenuDemo> {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('锚点缩放与逐项入场', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('锚点缩放与逐项入场')),
           Text(
             '菜单以触发器中心在近边的投影为缩放原点，以弹簧 B 缩放 0.94→1 并位移 4 px，行按 22 ms 错开模糊淡入。',
             style: m.textMuted,
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
             children: [
               for (final entry in const [
                 ('左对齐', McPopoverMenuAlignment.start),
@@ -159,8 +156,69 @@ class _PopoverMenuDemoState extends State<PopoverMenuDemo> {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('自动避让', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('上下文菜单 McContextMenu')),
+          McContextMenu(
+            actions: [
+              McContextMenuAction(
+                label: '复制内容',
+                icon: CupertinoIcons.doc_on_doc,
+                onPressed: () =>
+                    McFeedback.showInfo(context, message: '已复制示例内容'),
+              ),
+              McContextMenuAction(
+                label: '收藏',
+                icon: CupertinoIcons.star,
+                onPressed: () =>
+                    McFeedback.showSuccess(context, message: '已加入收藏'),
+              ),
+              McContextMenuAction(
+                label: '删除',
+                icon: CupertinoIcons.trash,
+                isDestructive: true,
+                onPressed: () =>
+                    McFeedback.showError(context, message: '触发了危险操作'),
+              ),
+            ],
+            child: McCard.flat(
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: m.primarySoft,
+                      borderRadius: BorderRadius.circular(McRadii.navigation),
+                    ),
+                    child: Icon(
+                      CupertinoIcons.hand_draw,
+                      color: m.primary,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: McSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '长按（移动端）或右键（桌面端）此卡片',
+                          style: McTextStyles.navTitle(context),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '预览保留卡片内容，选择操作或轻点空白处取消',
+                          style: McTextStyles.footnote(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 28),
+          const McSectionHeader(title: Text('自动避让')),
           Text(
             '菜单打开时会测量触发控件在屏幕中的位置：下方空间不足会自动翻到上方，'
             '左右越界会自动翻转或平移；两侧都放不下时菜单变为可滚动。',
@@ -249,8 +307,4 @@ class _ActionTrigger extends StatelessWidget {
       ),
     );
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

@@ -3,11 +3,12 @@ import 'dart:ui';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 
+import '../motion/mc_jelly.dart';
 import '../motion/mc_motion.dart';
 import '../responsive/mc_responsive.dart';
 import '../theme/mc_context.dart';
+import '../theme/mc_glass.dart';
 import '../theme/mc_radii.dart';
-import '../theme/mc_smooth_corners.dart';
 
 /// Shows an Apple HIG card-style modal sheet.
 ///
@@ -31,11 +32,14 @@ Future<T?> showMcSheet<T>({
   double? maxWidth,
   double? maxHeight,
 }) {
+  final withGlassStyle = McGlassTheme.capture(context);
   if (McResponsive.isPhone(context)) {
-    return Navigator.of(
-      context,
-      rootNavigator: useRootNavigator,
-    ).push<T>(McSheetRoute<T>(builder: builder, enableDrag: enableDrag));
+    return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
+      McSheetRoute<T>(
+        builder: (_) => withGlassStyle(Builder(builder: builder)),
+        enableDrag: enableDrag,
+      ),
+    );
   }
 
   final effectiveMaxWidth = maxWidth ?? McResponsive.sheetMaxWidth(context);
@@ -45,6 +49,7 @@ Future<T?> showMcSheet<T>({
       barrierDismissible: barrierDismissible,
       maxWidth: effectiveMaxWidth,
       maxHeight: maxHeight,
+      withGlassStyle: withGlassStyle,
     ),
   );
 }
@@ -95,12 +100,14 @@ class _McDesktopSheetRoute<T> extends PopupRoute<T> {
     required this.builder,
     required this.barrierDismissible,
     required this.maxWidth,
+    required this.withGlassStyle,
     this.maxHeight,
   });
 
   final WidgetBuilder builder;
   final double maxWidth;
   final double? maxHeight;
+  final Widget Function(Widget child) withGlassStyle;
 
   @override
   final bool barrierDismissible;
@@ -140,11 +147,12 @@ class _McDesktopSheetRoute<T> extends PopupRoute<T> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) {
+  ) => withGlassStyle(Builder(builder: _buildSurface));
+
+  Widget _buildSurface(BuildContext context) {
     final m = context.mc;
     final viewportHeight = MediaQuery.sizeOf(context).height;
     final resolvedMaxHeight = maxHeight ?? viewportHeight * 0.84;
-    final borderRadius = BorderRadius.circular(McRadii.panel);
 
     return SafeArea(
       child: Center(
@@ -155,27 +163,26 @@ class _McDesktopSheetRoute<T> extends PopupRoute<T> {
               maxWidth: maxWidth,
               maxHeight: resolvedMaxHeight,
             ),
-            child: McSmoothCorners.clip(
-              borderRadius: borderRadius,
-              side: BorderSide(
-                color: m.border.withValues(alpha: 0.35),
-                width: 0.5,
-              ),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: m.surfaceRaised.withValues(alpha: 0.96),
-                    boxShadow: m.cardShadow,
+            child: McJellyPop(
+              from: 0.9,
+              child: McGlass(
+                radius: McGlassTheme.isLiquid(context)
+                    ? McRadii.xxl
+                    : McRadii.panel,
+                side: BorderSide(
+                  color: m.border.withValues(alpha: 0.35),
+                  width: 0.5,
+                ),
+                blurSigma: 20,
+                color: m.surfaceRaised.withValues(alpha: 0.96),
+                density: McGlassDensity.sheet,
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    color: m.foreground,
+                    fontSize: 16,
+                    decoration: TextDecoration.none,
                   ),
-                  child: DefaultTextStyle(
-                    style: TextStyle(
-                      color: m.foreground,
-                      fontSize: 16,
-                      decoration: TextDecoration.none,
-                    ),
-                    child: Builder(builder: builder),
-                  ),
+                  child: Builder(builder: builder),
                 ),
               ),
             ),
@@ -191,15 +198,28 @@ class _McDesktopSheetRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
+  ) => withGlassStyle(
+    Builder(builder: (context) => _buildTransition(context, animation, child)),
+  );
+
+  Widget _buildTransition(
+    BuildContext context,
+    Animation<double> animation,
+    Widget child,
   ) {
-    final t = animation.value.clamp(0.0, 1.0);
-    if (McMotion.reduceMotionOf(context)) {
-      return Opacity(opacity: t, child: child);
-    }
-    final scale = lerpDouble(0.96, 1.0, animation.value)!;
-    return Opacity(
-      opacity: t,
-      child: Transform.scale(scale: scale, child: child),
+    // The spring may pass 1 by a hair, which opacity does not accept.
+    final opacity = animation.drive(
+      Animatable<double>.fromCallback((t) => t.clamp(0.0, 1.0)),
+    );
+    // Liquid Glass plays its own scale; see [McJellyPop].
+    final scales =
+        !McMotion.reduceMotionOf(context) && !McGlassTheme.isLiquid(context);
+    return McGlassFadeTransition(
+      opacity: opacity,
+      child: Transform.scale(
+        scale: scales ? lerpDouble(0.96, 1.0, animation.value)! : 1,
+        child: child,
+      ),
     );
   }
 }

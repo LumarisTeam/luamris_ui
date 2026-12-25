@@ -1,7 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../motion/mc_haptics.dart';
+import '../theme/mc_glass.dart';
 import '../theme/mc_radii.dart';
+import 'mc_popover_menu.dart';
 
 /// A single action entry in [McContextMenu].
 @immutable
@@ -24,6 +26,9 @@ class McContextMenuAction {
 /// A Cupertino context menu with a size-stable preview and anchored secondary
 /// click actions. The preview preserves the source layout, including children
 /// that expand to their parent's width.
+///
+/// With Liquid Glass it opens a glass menu next to the raised [child] instead.
+/// Keep holding and slide onto an action, then release to run it.
 class McContextMenu extends StatefulWidget {
   const McContextMenu({
     super.key,
@@ -107,8 +112,38 @@ class _McContextMenuState extends State<McContextMenu> {
     );
   }
 
+  Widget _buildLiquid() {
+    final actions = _orderedActions;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: _showSecondaryMenu,
+      child: McPopoverMenu<McContextMenuAction>(
+        openOnTap: false,
+        openOnLongPress: true,
+        liftChild: true,
+        enableHapticFeedback: widget.enableHapticFeedback,
+        width: 250,
+        offset: const Offset(0, 14),
+        showCheckmark: false,
+        items: [
+          for (final action in actions)
+            McPopoverMenuItem(
+              value: action,
+              label: action.label,
+              icon: action.icon,
+              isDestructive: action.isDestructive,
+              isDefault: action.isDefault,
+            ),
+        ],
+        onSelected: (action) => action.onPressed(),
+        child: widget.child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (McGlassTheme.isLiquid(context)) return _buildLiquid();
     final preview = InheritedTheme.captureAll(context, widget.child);
     return Listener(
       key: _sourceKey,

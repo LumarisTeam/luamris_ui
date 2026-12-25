@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luamris_ui/luamris_ui.dart';
+import 'package:luamris_ui/src/widgets/mc_section_rows.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child, {McColors? colors}) {
@@ -41,7 +42,11 @@ void main() {
         expect(find.text('用于校园账号识别'), findsOneWidget);
         expect(find.text('用户名'), findsOneWidget);
         expect(find.text('邮箱'), findsOneWidget);
-        expect(find.byType(Divider), findsOneWidget);
+        final rows = tester.allRenderObjects
+            .whereType<RenderMcSectionRows>()
+            .toSet()
+            .single;
+        expect(rows.separators, hasLength(1));
 
         // Single-line grouped rows have comfortable 52pt minimum height.
         expect(

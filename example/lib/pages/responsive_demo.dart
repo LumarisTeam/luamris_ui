@@ -14,13 +14,11 @@ class ResponsiveDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('当前断点信息', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('当前断点信息')),
           McCard.elevated(child: _BreakpointInfo(m: m)),
 
           const SizedBox(height: 24),
-          _sectionTitle('McTwoPane 双栏布局', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('McTwoPane 双栏布局')),
           Text('宽屏时左右并排，窄屏时上下堆叠。调整窗口宽度查看效果。', style: m.textMuted),
           const SizedBox(height: 12),
           McCard.flat(
@@ -46,8 +44,7 @@ class ResponsiveDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('响应式数值', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('响应式数值')),
           McCard.elevated(child: _ResponsiveValues(m: m)),
         ],
       ),
@@ -194,8 +191,4 @@ class _ResponsiveValues extends StatelessWidget {
       color: context.mc.border.withValues(alpha: 0.4),
     );
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

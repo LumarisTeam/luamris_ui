@@ -6,16 +6,13 @@ class EmptyDemo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = context.mc;
-
     return McPageScaffold(
       title: '空状态 McEmpty',
       navigationBarStyle: McNavigationBarStyle.compact,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('Placeholder 占位空状态', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('Placeholder 占位空状态')),
           McEmpty.placeholder(
             icon: CupertinoIcons.tray,
             title: '暂无数据',
@@ -23,8 +20,7 @@ class EmptyDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('Retry 错误重试', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('Retry 错误重试')),
           McEmpty.retry(
             title: '加载失败',
             description: '请检查网络连接后重试。',
@@ -37,8 +33,7 @@ class EmptyDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('自定义操作按钮', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('自定义操作按钮')),
           McEmpty.placeholder(
             icon: CupertinoIcons.calendar_badge_plus,
             title: '还没有课表',
@@ -54,8 +49,4 @@ class EmptyDemo extends StatelessWidget {
       ),
     );
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

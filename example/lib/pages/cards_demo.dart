@@ -14,25 +14,29 @@ class CardsDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('Glass 毛玻璃卡片', m),
-          const SizedBox(height: 10),
-          McCard.glass(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('毛玻璃效果', style: m.textSection),
-                const SizedBox(height: 4),
-                Text(
-                  '使用 BackdropFilter 实现背景模糊，适合覆盖在图片或有色背景上。',
-                  style: m.textMuted,
+          const McSectionHeader(title: Text('Glass 玻璃卡片')),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(m.radiusCard),
+              gradient: LinearGradient(colors: [m.indigo, m.pink, m.warning]),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: McCard.glass(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('玻璃效果', style: m.textSection),
+                    const SizedBox(height: 4),
+                    Text('适合覆盖在图片或有色背景上，外观跟随「样式」页的液态玻璃开关。', style: m.textMuted),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
 
           const SizedBox(height: 20),
-          _sectionTitle('Elevated 带阴影卡片', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('Elevated 带阴影卡片')),
           McCard.elevated(
             onPressed: () => _showTapFeedback(context, '点击了 Elevated 卡片'),
             child: Column(
@@ -46,8 +50,7 @@ class CardsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 20),
-          _sectionTitle('Flat 扁平卡片', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('Flat 扁平卡片')),
           McCard.flat(
             onPressed: () => _showTapFeedback(context, '点击了 Flat 卡片'),
             child: Column(
@@ -61,40 +64,28 @@ class CardsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 20),
-          _sectionTitle('Grouped 分组卡片', m),
-          const SizedBox(height: 10),
-          McCard.grouped(
-            child: Column(
-              children: [
-                McListTile(
-                  leading: _groupIcon(CupertinoIcons.square_stack_3d_up, m),
-                  title: const Text('分组行一'),
-                  subtitle: const Text('图标 · 标题 · 描述'),
-                  showChevron: true,
-                  onTap: () => _showTapFeedback(context, '点击了分组行一'),
-                ),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 62),
-                  child: SizedBox(
-                    height: 0.5,
-                    width: double.infinity,
-                    child: ColoredBox(color: m.separator),
-                  ),
-                ),
-                McListTile(
-                  leading: _groupIcon(CupertinoIcons.list_bullet, m),
-                  title: const Text('分组行二'),
-                  subtitle: const Text('分隔线与文字对齐'),
-                  showChevron: true,
-                  onTap: () => _showTapFeedback(context, '点击了分组行二'),
-                ),
-              ],
-            ),
+          const McSectionHeader(title: Text('Grouped 分组卡片')),
+          McCard.groupedList(
+            children: [
+              McListTile(
+                leading: _groupIcon(CupertinoIcons.square_stack_3d_up, m),
+                title: const Text('分组行一'),
+                subtitle: const Text('图标 · 标题 · 描述'),
+                showChevron: true,
+                onTap: () => _showTapFeedback(context, '点击了分组行一'),
+              ),
+              McListTile(
+                leading: _groupIcon(CupertinoIcons.list_bullet, m),
+                title: const Text('分组行二'),
+                subtitle: const Text('分隔线与文字对齐'),
+                showChevron: true,
+                onTap: () => _showTapFeedback(context, '点击了分组行二'),
+              ),
+            ],
           ),
 
           const SizedBox(height: 20),
-          _sectionTitle('Tile 大图块（22 圆角）', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('Tile 大图块（22 圆角）')),
           McCard.elevated(
             radius: McRadii.tile,
             child: Column(
@@ -114,10 +105,6 @@ class CardsDemo extends StatelessWidget {
   void _showTapFeedback(BuildContext context, String message) {
     McFeedback.showInfo(context, message: message);
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }
 
 Widget _groupIcon(IconData icon, McTheme m) {

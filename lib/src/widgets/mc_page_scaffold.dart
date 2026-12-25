@@ -1,12 +1,23 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../motion/mc_motion.dart';
 import '../responsive/mc_responsive.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_spacing.dart';
+import '../theme/mc_text_styles.dart';
+import 'mc_app_bar.dart';
+import 'mc_search_field.dart';
 
 /// Navigation bar style for [McPageScaffold].
-enum McNavigationBarStyle { large, compact }
+enum McNavigationBarStyle {
+  /// A large title that scrolls away with the content and then appears in the
+  /// bar.
+  large,
+
+  /// A title that always stays in the bar.
+  compact,
+}
 
 /// Configuration for an optional HIG-compliant embedded search bar inside
 /// [McPageScaffold] (36pt height, 300 ms cancel-button reveal).
@@ -30,23 +41,29 @@ class McPageSearchConfig {
   final VoidCallback? onCancel;
 }
 
-/// Full-page scaffold with an optional Cupertino navigation bar,
-/// scroll-aware translucent chrome, optional pull-to-refresh and embedded
-/// search bar, responsive content centering, and an optional bottom bar.
-class McPageScaffold extends StatelessWidget {
+/// Page whose content scrolls under a [McAppBar] and down to the bottom edge of
+/// the screen, keeping the safe area clear at both ends of the scroll.
+///
+/// The default constructor scrolls a [child] or [slivers], optionally with a
+/// large title, pull-to-refresh and a search bar. [McPageScaffold.builder] is
+/// for pages that bring their own scroll views, such as tabs.
+///
+/// Works in both `CupertinoApp` and `MaterialApp`.
+class McPageScaffold extends StatefulWidget {
   const McPageScaffold({
     super.key,
     this.title,
+    this.titleWidget,
     this.leading,
+    this.onBackPressed,
     this.trailing,
-    this.previousPageTitle,
+    this.actions,
+    this.bottom,
     this.navigationBarStyle = McNavigationBarStyle.large,
-    this.alwaysShowMiddle = true,
-    this.transitionBetweenRoutes = true,
-    this.automaticBackgroundVisibility = true,
     this.onRefresh,
     this.searchConfig,
     this.bottomBar,
+    this.bottomNavigationBar,
     this.backgroundColor,
     this.maxContentWidth,
     this.padding,
@@ -54,39 +71,92 @@ class McPageScaffold extends StatelessWidget {
     this.physics = const BouncingScrollPhysics(
       parent: AlwaysScrollableScrollPhysics(),
     ),
+    this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
     this.resizeToAvoidBottomInset = true,
     this.child,
     this.slivers,
-  }) : assert(
+    @Deprecated('Has no effect. The back button is a plain chevron.')
+    this.previousPageTitle,
+    @Deprecated('Has no effect. The large title is shown only once.')
+    this.alwaysShowMiddle = true,
+    @Deprecated('Has no effect. The bar moves with its page.')
+    this.transitionBetweenRoutes = true,
+    @Deprecated('Has no effect. The bar follows McGlassTheme.')
+    this.automaticBackgroundVisibility = true,
+  }) : bodyBuilder = null,
+       assert(
          child != null || slivers != null,
          'McPageScaffold requires either child or slivers.',
        ),
        assert(
          child == null || slivers == null,
          'McPageScaffold cannot receive both child and slivers.',
+       ),
+       assert(
+         trailing == null || actions == null,
+         'McPageScaffold cannot receive both trailing and actions.',
        );
 
+  /// Passes the height of the bar plus the safe area to [bodyBuilder], which
+  /// adds it to the padding of its scroll view. The title stays in the bar.
+  const McPageScaffold.builder({
+    super.key,
+    this.title,
+    this.titleWidget,
+    this.leading,
+    this.onBackPressed,
+    this.actions,
+    this.bottom,
+    this.bottomNavigationBar,
+    this.backgroundColor,
+    this.resizeToAvoidBottomInset = true,
+    required Widget Function(BuildContext context, EdgeInsets safePadding)
+    this.bodyBuilder,
+  }) : navigationBarStyle = McNavigationBarStyle.compact,
+       trailing = null,
+       onRefresh = null,
+       searchConfig = null,
+       bottomBar = null,
+       maxContentWidth = null,
+       padding = null,
+       scrollController = null,
+       physics = null,
+       keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
+       child = null,
+       slivers = null,
+       previousPageTitle = null,
+       alwaysShowMiddle = true,
+       transitionBetweenRoutes = true,
+       automaticBackgroundVisibility = true;
+
   final String? title;
+
+  /// Replaces [title] in the bar, for example with a search field.
+  final Widget? titleWidget;
+
+  /// Replaces the back button.
   final Widget? leading;
+  final VoidCallback? onBackPressed;
+
+  /// A single action. Use [actions] for several.
   final Widget? trailing;
-  final String? previousPageTitle;
+  final List<Widget>? actions;
+
+  /// Below the bar, usually a `McTabBar`.
+  final PreferredSizeWidget? bottom;
   final McNavigationBarStyle navigationBarStyle;
-  final bool alwaysShowMiddle;
-  final bool transitionBetweenRoutes;
 
-  /// When `true` (default), the navigation bar stays transparent without a
-  /// hard divider at scroll offset 0 and fades in its translucent blur &
-  /// hairline border once content scrolls underneath (10pt threshold).
-  final bool automaticBackgroundVisibility;
-
-  /// Optional pull-to-refresh callback. Injects a native
-  /// [CupertinoSliverRefreshControl] (100pt trigger, 60pt resting extent).
+  /// Optional pull-to-refresh callback.
   final Future<void> Function()? onRefresh;
 
-  /// Optional embedded HIG search bar placed right below the navigation bar.
+  /// Optional search bar that scrolls with the content.
   final McPageSearchConfig? searchConfig;
 
+  /// Floats above the end of the content, such as a page's main button.
   final Widget? bottomBar;
+
+  /// Tab bar of the page, usually a `McBottomBar`.
+  final Widget? bottomNavigationBar;
 
   /// Page background. Defaults to [McColors.groupedBackground].
   final Color? backgroundColor;
@@ -95,153 +165,227 @@ class McPageScaffold extends StatelessWidget {
   final EdgeInsets? padding;
   final ScrollController? scrollController;
   final ScrollPhysics? physics;
+  final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
   final bool resizeToAvoidBottomInset;
   final Widget? child;
   final List<Widget>? slivers;
+  final Widget Function(BuildContext context, EdgeInsets safePadding)?
+  bodyBuilder;
+
+  @Deprecated('Has no effect. The back button is a plain chevron.')
+  final String? previousPageTitle;
+  @Deprecated('Has no effect. The large title is shown only once.')
+  final bool alwaysShowMiddle;
+  @Deprecated('Has no effect. The bar moves with its page.')
+  final bool transitionBetweenRoutes;
+  @Deprecated('Has no effect. The bar follows McGlassTheme.')
+  final bool automaticBackgroundVisibility;
+
+  @override
+  State<McPageScaffold> createState() => _McPageScaffoldState();
+}
+
+class _McPageScaffoldState extends State<McPageScaffold> {
+  final GlobalKey _largeTitleKey = GlobalKey();
+
+  /// Whether the large title has scrolled under the bar.
+  final ValueNotifier<bool> _collapsed = ValueNotifier(false);
+
+  bool get _hasLargeTitle =>
+      widget.navigationBarStyle == McNavigationBarStyle.large &&
+      widget.title != null &&
+      widget.titleWidget == null;
+
+  bool get _hasBar =>
+      widget.title != null ||
+      widget.titleWidget != null ||
+      widget.leading != null ||
+      widget.onBackPressed != null ||
+      widget.trailing != null ||
+      widget.actions != null ||
+      widget.bottom != null;
+
+  @override
+  void dispose() {
+    _collapsed.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    final title = _largeTitleKey.currentContext?.findRenderObject();
+    // A sliver far off screen may have been dropped with its render object.
+    if (title is RenderBox && title.hasSize) {
+      _collapsed.value = notification.metrics.pixels > title.size.height - 12;
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final m = context.mc;
-    final contentPadding =
-        padding ?? McResponsive.pagePadding(context, narrow: 16, wide: 24);
-    final contentMaxWidth =
-        maxContentWidth ?? McResponsive.contentMaxWidth(context);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomSafeArea = MediaQuery.paddingOf(context).bottom;
-    final bg = backgroundColor ?? m.groupedBackground;
+    final trailing = widget.trailing;
+    // Material resets the text style. Keep the one of a CupertinoApp, but not
+    // the red warning style that a MaterialApp has outside of a Material.
+    final ambient = DefaultTextStyle.of(context).style;
+    final keepsAmbient = ambient.decorationStyle != TextDecorationStyle.double;
 
-    return CupertinoPageScaffold(
-      backgroundColor: bg,
-      resizeToAvoidBottomInset: bottomBar == null
-          ? resizeToAvoidBottomInset
-          : false,
-      child: Stack(
-        children: [
-          CustomScrollView(
-            controller: scrollController,
-            physics: physics,
-            slivers: [
-              if (title != null)
-                switch (navigationBarStyle) {
-                  McNavigationBarStyle.large => CupertinoSliverNavigationBar(
-                    largeTitle: Text(
-                      title!,
-                      style: TextStyle(
-                        color: m.foreground,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    leading: leading,
-                    trailing: trailing,
-                    previousPageTitle: previousPageTitle,
-                    alwaysShowMiddle: alwaysShowMiddle,
-                    transitionBetweenRoutes: transitionBetweenRoutes,
-                    automaticBackgroundVisibility:
-                        automaticBackgroundVisibility,
-                    backgroundColor: bg.withValues(alpha: 0.9),
-                    border: Border(
-                      bottom: BorderSide(
-                        color: m.border.withValues(alpha: 0.35),
-                        width: 0.35,
-                      ),
-                    ),
-                    automaticallyImplyLeading: leading == null,
-                    padding: const EdgeInsetsDirectional.only(
-                      start: McSpacing.md,
-                      end: McSpacing.md,
-                    ),
-                  ),
-                  McNavigationBarStyle.compact => _McCompactNavigationBarSliver(
-                    title: title!,
-                    leading: leading,
-                    trailing: trailing,
-                    previousPageTitle: previousPageTitle,
-                    transitionBetweenRoutes: transitionBetweenRoutes,
-                    automaticBackgroundVisibility:
-                        automaticBackgroundVisibility,
-                    backgroundColor: bg,
-                  ),
-                },
-              if (onRefresh != null)
-                CupertinoSliverRefreshControl(onRefresh: onRefresh),
-              if (searchConfig != null)
-                SliverToBoxAdapter(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: contentMaxWidth),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          contentPadding.left,
-                          McSpacing.xs,
-                          contentPadding.right,
-                          McSpacing.xs,
-                        ),
-                        child: _McEmbeddedSearchBar(config: searchConfig!),
-                      ),
-                    ),
-                  ),
-                ),
-              if (slivers != null)
-                ...slivers!
-              else
-                // Measure the actual laid-out height. Intrinsic sizing via
-                // SliverFillRemaining cannot handle LayoutBuilder descendants.
-                SliverToBoxAdapter(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: contentMaxWidth),
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          left: contentPadding.left,
-                          right: contentPadding.right,
-                          top: contentPadding.top,
-                          bottom: bottomBar == null
-                              ? contentPadding.bottom + bottomSafeArea
-                              : 120 + bottomInset + bottomSafeArea,
-                        ),
-                        child: child!,
-                      ),
-                    ),
-                  ),
-                ),
-              if (slivers != null)
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: bottomBar == null
-                        ? bottomSafeArea
-                        : 120 + bottomInset + bottomSafeArea,
-                  ),
-                ),
-            ],
-          ),
-          if (bottomBar != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: contentMaxWidth),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        contentPadding.left,
-                        0,
-                        contentPadding.right,
-                        12 + bottomInset,
-                      ),
-                      child: bottomBar!,
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      extendBody: widget.bottomNavigationBar != null,
+      backgroundColor: widget.backgroundColor ?? context.mc.groupedBackground,
+      resizeToAvoidBottomInset:
+          widget.bottomBar == null && widget.resizeToAvoidBottomInset,
+      appBar: _hasBar
+          ? McAppBar(
+              title: widget.title,
+              titleWidget: _hasLargeTitle
+                  ? _buildInlineTitle()
+                  : widget.titleWidget,
+              leading: widget.leading,
+              onBackPressed: widget.onBackPressed,
+              actions: trailing == null ? widget.actions : [trailing],
+              bottom: widget.bottom,
+            )
+          : null,
+      bottomNavigationBar: widget.bottomNavigationBar,
+      body: Builder(
+        builder: (context) {
+          final body = _buildBody(context);
+          return keepsAmbient
+              ? DefaultTextStyle(style: ambient, child: body)
+              : body;
+        },
+      ),
+    );
+  }
+
+  Widget _buildInlineTitle() => ValueListenableBuilder(
+    valueListenable: _collapsed,
+    builder: (context, collapsed, child) => ExcludeSemantics(
+      excluding: !collapsed,
+      child: AnimatedOpacity(
+        opacity: collapsed ? 1 : 0,
+        duration: McMotion.reduceMotionOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        child: child,
+      ),
+    ),
+    child: Text(widget.title!, style: McAppBar.titleStyle),
+  );
+
+  Widget _buildBody(BuildContext context) {
+    // Includes the bars, because the body extends behind them.
+    final safe = MediaQuery.paddingOf(context);
+    if (widget.bodyBuilder case final builder?) return builder(context, safe);
+
+    final padding =
+        widget.padding ??
+        McResponsive.pagePadding(context, narrow: 16, wide: 24);
+    final sides = EdgeInsets.only(
+      left: safe.left + padding.left,
+      right: safe.right + padding.right,
+    );
+    final maxWidth =
+        widget.maxContentWidth ?? McResponsive.contentMaxWidth(context);
+    final bottomBar = widget.bottomBar;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomSpace = safe.bottom + (bottomBar == null ? 0 : 120 + keyboard);
+    final search = widget.searchConfig;
+
+    Widget centered(Widget child) => Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+
+    final scrollView = CustomScrollView(
+      controller: widget.scrollController,
+      physics: widget.physics,
+      keyboardDismissBehavior: widget.keyboardDismissBehavior,
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.only(top: safe.top),
+          sliver: widget.onRefresh == null
+              ? null
+              : CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
+        ),
+        if (_hasLargeTitle)
+          SliverToBoxAdapter(
+            child: centered(
+              Padding(
+                key: _largeTitleKey,
+                padding: sides.copyWith(top: 4, bottom: 8),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      widget.title!,
+                      style: McTextStyles.largeTitle(context),
                     ),
                   ),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+        if (search != null)
+          SliverToBoxAdapter(
+            child: centered(
+              Padding(
+                padding: sides.copyWith(
+                  top: McSpacing.xs,
+                  bottom: McSpacing.xs,
+                ),
+                child: _McEmbeddedSearchBar(config: search),
+              ),
+            ),
+          ),
+        ...?widget.slivers,
+        // Measure the actual laid-out height. Intrinsic sizing via
+        // SliverFillRemaining cannot handle LayoutBuilder descendants.
+        if (widget.child case final child?)
+          SliverToBoxAdapter(
+            child: centered(
+              Padding(
+                padding: sides.copyWith(
+                  top: padding.top,
+                  bottom: bottomBar == null ? padding.bottom : 0,
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(child: SizedBox(height: bottomSpace)),
+      ],
+    );
+
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: bottomBar == null
+          ? scrollView
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                scrollView,
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Padding(
+                      padding: sides.copyWith(
+                        bottom: safe.bottom + 12 + keyboard,
+                      ),
+                      child: bottomBar,
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -343,20 +487,15 @@ class _McEmbeddedSearchBarState extends State<_McEmbeddedSearchBar> {
         ? Duration.zero
         : const Duration(milliseconds: 300);
 
-    return SizedBox(
-      height: McSpacing.searchFieldHeight,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: McSpacing.searchFieldHeight),
       child: Row(
         children: [
           Expanded(
-            child: CupertinoSearchTextField(
+            child: McSearchField(
               controller: _controller,
               focusNode: _focusNode,
               placeholder: widget.config.placeholder,
-              style: TextStyle(color: m.foreground, fontSize: 16),
-              placeholderStyle: TextStyle(
-                color: m.secondaryLabel,
-                fontSize: 16,
-              ),
               onChanged: widget.config.onChanged,
               onSubmitted: widget.config.onSubmitted,
             ),
@@ -383,94 +522,5 @@ class _McEmbeddedSearchBarState extends State<_McEmbeddedSearchBar> {
         ],
       ),
     );
-  }
-}
-
-class _McCompactNavigationBarSliver extends StatelessWidget {
-  const _McCompactNavigationBarSliver({
-    required this.title,
-    this.leading,
-    this.trailing,
-    this.previousPageTitle,
-    required this.transitionBetweenRoutes,
-    required this.automaticBackgroundVisibility,
-    required this.backgroundColor,
-  });
-
-  final String title;
-  final Widget? leading;
-  final Widget? trailing;
-  final String? previousPageTitle;
-  final bool transitionBetweenRoutes;
-  final bool automaticBackgroundVisibility;
-  final Color backgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = context.mc;
-    final navigationBar = CupertinoNavigationBar(
-      middle: Text(
-        title,
-        style: TextStyle(color: m.foreground, fontWeight: FontWeight.w700),
-      ),
-      leading: leading,
-      trailing: trailing,
-      previousPageTitle: previousPageTitle,
-      automaticallyImplyLeading: leading == null,
-      transitionBetweenRoutes: transitionBetweenRoutes,
-      automaticBackgroundVisibility: automaticBackgroundVisibility,
-      backgroundColor: backgroundColor.withValues(alpha: 0.9),
-      border: Border(
-        bottom: BorderSide(
-          color: m.border.withValues(alpha: 0.35),
-          width: 0.35,
-        ),
-      ),
-      padding: const EdgeInsetsDirectional.only(
-        start: McSpacing.md,
-        end: McSpacing.md,
-      ),
-    );
-
-    return SliverPersistentHeader(
-      pinned: true,
-      delegate: _McCompactNavigationBarDelegate(
-        navigationBar: navigationBar,
-        height:
-            navigationBar.preferredSize.height +
-            MediaQuery.paddingOf(context).top,
-      ),
-    );
-  }
-}
-
-class _McCompactNavigationBarDelegate extends SliverPersistentHeaderDelegate {
-  const _McCompactNavigationBarDelegate({
-    required this.navigationBar,
-    required this.height,
-  });
-
-  final CupertinoNavigationBar navigationBar;
-  final double height;
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return navigationBar;
-  }
-
-  @override
-  bool shouldRebuild(_McCompactNavigationBarDelegate oldDelegate) {
-    return navigationBar != oldDelegate.navigationBar ||
-        height != oldDelegate.height;
   }
 }

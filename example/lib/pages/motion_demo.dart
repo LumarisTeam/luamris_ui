@@ -27,8 +27,7 @@ class _MotionDemoState extends State<MotionDemo> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('数字滚动 McRollingText', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('数字滚动 McRollingText')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,8 +81,7 @@ class _MotionDemoState extends State<MotionDemo> {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('弹簧滑动与可中断 McMotion.springTo', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('弹簧滑动与可中断 McMotion.springTo')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,8 +112,7 @@ class _MotionDemoState extends State<MotionDemo> {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('弹簧按压与徽章色过渡', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('弹簧按压与徽章色过渡')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +167,13 @@ class _MotionDemoState extends State<MotionDemo> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              _sectionTitle('逐项入场 McAnimatedListItem', m),
+              Text(
+                '逐项入场 McAnimatedListItem',
+                style: TextStyle(
+                  color: m.secondaryLabel,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               McButton.ghost(
                 onPressed: () => setState(() => _replayKey++),
                 child: const Text('重播入场'),
@@ -330,8 +333,4 @@ class _SpringSegmentBarState extends State<_SpringSegmentBar>
       ),
     );
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

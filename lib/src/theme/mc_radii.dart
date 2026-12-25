@@ -46,6 +46,9 @@ abstract final class McRadii {
   /// Cards, grouped lists and list rows — 18px.
   static const double card = 18;
 
+  /// Default card radius with Liquid Glass.
+  static const double liquidCard = 26;
+
   /// Dashboard / feature tiles — 22px.
   static const double tile = 22;
 

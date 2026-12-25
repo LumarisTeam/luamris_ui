@@ -1,13 +1,15 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 
 import '../motion/mc_haptics.dart';
+import '../motion/mc_jelly.dart';
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
+import '../theme/mc_glass.dart';
 import '../theme/mc_radii.dart';
+import '../widgets/mc_capsule_button.dart';
 import '../widgets/mc_field.dart';
 
 // =============================================================================
@@ -67,7 +69,6 @@ Future<T?> showMcDialog<T>({
     context: context,
     barrierDismissible: barrierDismissible,
     builder: (dialogContext) {
-      final m = dialogContext.mc;
       return _McDialogSurface(
         title: title,
         width: width,
@@ -77,7 +78,7 @@ Future<T?> showMcDialog<T>({
                 ? null
                 : Text(
                     message,
-                    style: m.textMuted,
+                    style: _messageStyle(dialogContext),
                     textAlign: TextAlign.center,
                   )),
         actions: [
@@ -168,9 +169,10 @@ Future<T?> _showMotionDialog<T>({
   required WidgetBuilder builder,
 }) {
   final reduced = McMotion.reduceMotionOf(context);
+  final withGlassStyle = McGlassTheme.capture(context);
   return Navigator.of(context, rootNavigator: true).push<T>(
     _McDialogRoute<T>(
-      builder: builder,
+      builder: (_) => withGlassStyle(Builder(builder: builder)),
       barrierDismissible: barrierDismissible,
       barrierLabel: CupertinoLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: CupertinoDynamicColor.resolve(
@@ -224,10 +226,13 @@ class _McDialogRoute<T> extends RawDialogRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (reduceMotion || animation.status == AnimationStatus.reverse) {
-      return FadeTransition(opacity: animation, child: child);
+    // The glass surface plays its own spring; see [McJellyPop].
+    if (reduceMotion ||
+        animation.status == AnimationStatus.reverse ||
+        McGlassTheme.isLiquid(context)) {
+      return McGlassFadeTransition(opacity: animation, child: child);
     }
-    return FadeTransition(
+    return McGlassFadeTransition(
       opacity: animation,
       child: ScaleTransition(
         scale: animation.drive(_enterScaleTween),
@@ -235,6 +240,14 @@ class _McDialogRoute<T> extends RawDialogRoute<T> {
       ),
     );
   }
+}
+
+/// Secondary text is too faint once colors show through the panel.
+TextStyle _messageStyle(BuildContext context) {
+  final m = context.mc;
+  return McGlassTheme.isLiquid(context)
+      ? m.textMuted.copyWith(color: m.foreground.withValues(alpha: 0.72))
+      : m.textMuted;
 }
 
 Future<void> _handleAction<T>(
@@ -305,18 +318,19 @@ class _McDialogSurface extends StatelessWidget {
             // A single glass surface: CupertinoPopupSurface is intentionally
             // not used because it adds its own 13px superellipse clip and
             // backdrop blur, which would misalign with the 24px dialog radius.
-            child: ClipRRect(
-              // Intentionally keeps the original circular 24px radius.
-              borderRadius: BorderRadius.circular(McRadii.xl),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: McJellyPop(
+              child: McGlass(
+                // Frosted keeps the original circular 24px radius. Liquid Glass
+                // is rounder, so the capsule buttons sit concentric in it.
+                radius: McGlassTheme.isLiquid(context) ? 34 : McRadii.xl,
+                smoothCorners: false,
+                // A black panel would vanish on a black page.
+                color: McGlassTheme.isLiquid(context)
+                    ? m.card
+                    : m.background.withValues(alpha: 0.98),
                 child: Container(
                   width: width,
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: m.background.withValues(alpha: 0.98),
-                    borderRadius: BorderRadius.circular(McRadii.xl),
-                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -328,7 +342,9 @@ class _McDialogSurface extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                       ],
-                      ?content,
+                      // Long messages scroll, so the actions stay on screen.
+                      if (content case final content?)
+                        Flexible(child: SingleChildScrollView(child: content)),
                       if (actions.isNotEmpty) ...[
                         const SizedBox(height: 18),
                         layoutActions(),
@@ -372,6 +388,18 @@ class _McDialogActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (McGlassTheme.isLiquid(context)) {
+      return McCapsuleButton(
+        onPressed: onPressed,
+        role: isDestructive
+            ? McCapsuleRole.destructive
+            : isDefault
+            ? McCapsuleRole.primary
+            : McCapsuleRole.neutral,
+        child: Text(label),
+      );
+    }
+
     final m = context.mc;
     final backgroundColor = isDestructive
         ? m.dangerSoft
@@ -443,8 +471,6 @@ class _McInputDialogState extends State<_McInputDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final m = context.mc;
-
     return _McDialogSurface(
       title: widget.title,
       content: Column(
@@ -454,7 +480,7 @@ class _McInputDialogState extends State<_McInputDialog> {
           if (widget.message != null) ...[
             Text(
               widget.message!,
-              style: m.textMuted,
+              style: _messageStyle(context),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 14),

@@ -14,8 +14,7 @@ class DialogsDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('确认对话框', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('确认对话框')),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -32,8 +31,7 @@ class DialogsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('输入框对话框', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('输入框对话框')),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -50,8 +48,7 @@ class DialogsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('多操作对话框', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('多操作对话框')),
           McCard.flat(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,8 +69,7 @@ class DialogsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('旧版入口', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('旧版入口')),
           McButton.secondary(
             onPressed: () => _legacyConfirm(context),
             child: const Text('McFeedback.confirm'),
@@ -179,8 +175,4 @@ class DialogsDemo extends StatelessWidget {
       McFeedback.showInfo(context, message: '已退出');
     }
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

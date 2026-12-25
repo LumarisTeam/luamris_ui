@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// Apple-style semantic color tokens with built-in light/dark mode support
 /// via [ThemeExtension].
 ///
-/// The palette follows the iOS system colors. Use [McColors.light] or
+/// Accents and text follow the iOS system colors. Surfaces, fills and borders
+/// are hue-free greys of matching lightness, because the iOS greys lean blue
+/// next to the neutral page background. Use [McColors.light] or
 /// [McColors.dark] to create a preset, then inject it into the widget tree
 /// via [ThemeData.extensions] or [McThemeData.wrap].
 ///
@@ -60,7 +62,7 @@ class McColors extends ThemeExtension<McColors> {
     required this.hot,
   });
 
-  /// Light color scheme preset (iOS system colors).
+  /// Light color scheme preset.
   static const light = McColors(
     // ── Accent ──
     primary: Color(0xFF007AFF),
@@ -72,12 +74,12 @@ class McColors extends ThemeExtension<McColors> {
     card: Color(0xFFFFFFFF),
     cardOverlay: Color(0xB3FFFFFF),
     cardForeground: Color(0xFF000000),
-    secondary: Color(0xFFF2F2F7),
+    secondary: Color(0xFFF2F2F2),
     secondaryForeground: Color(0xFF000000),
-    muted: Color(0xFFEFEFF4),
-    surfaceRaised: Color(0xFFF2F2F7),
-    surfaceMuted: Color(0xFFEFEFF4),
-    surfaceSunken: Color(0xFFE5E5EA),
+    muted: Color(0xFFEFEFEF),
+    surfaceRaised: Color(0xFFF2F2F2),
+    surfaceMuted: Color(0xFFEFEFEF),
+    surfaceSunken: Color(0xFFE5E5E5),
     // ── Text ──
     foreground: Color(0xFF000000),
     secondaryLabel: Color(0x993C3C43),
@@ -85,10 +87,10 @@ class McColors extends ThemeExtension<McColors> {
     quaternaryLabel: Color(0x2E3C3C43),
     inverseLabel: Color(0xFFFFFFFF),
     // ── Divider ──
-    separator: Color(0x333C3C43),
-    border: Color(0xFFE5E5EA),
-    borderStrong: Color(0xFFD1D1D6),
-    input: Color(0xFFEFEFF4),
+    separator: Color(0x333C3C3C),
+    border: Color(0xFFE5E5E5),
+    borderStrong: Color(0xFFD1D1D1),
+    input: Color(0xFFEFEFEF),
     // ── Semantic ──
     success: Color(0xFF34C759),
     successSoft: Color(0x1F34C759),
@@ -109,14 +111,14 @@ class McColors extends ThemeExtension<McColors> {
     yellowSoft: Color(0x1FFFCC00),
     // ── Effects ──
     onAccent: Color(0xFFFFFFFF),
-    selectionFill: Color(0x1F787880),
+    selectionFill: Color(0x1F787878),
     shadowColor: Color(0x1A000000),
-    skeletonBase: Color(0xFFEBEBF4),
+    skeletonBase: Color(0xFFEBEBEB),
     skeletonHighlight: Color(0xFFF4F4F4),
     hot: Color(0xFFFF7A00),
   );
 
-  /// Dark color scheme preset (iOS system colors).
+  /// Dark color scheme preset.
   static const dark = McColors(
     // ── Accent ──
     primary: Color(0xFF0A84FF),
@@ -125,15 +127,15 @@ class McColors extends ThemeExtension<McColors> {
     // ── Surface ──
     background: Color(0xFF000000),
     groupedBackground: Color(0xFF000000),
-    card: Color(0xFF1C1C1E),
-    cardOverlay: Color(0x1FEBEBF5),
+    card: Color(0xFF1C1C1C),
+    cardOverlay: Color(0x1FEBEBEB),
     cardForeground: Color(0xFFFFFFFF),
-    secondary: Color(0xFF2C2C2E),
+    secondary: Color(0xFF2C2C2C),
     secondaryForeground: Color(0xFFFFFFFF),
-    muted: Color(0xFF242426),
-    surfaceRaised: Color(0xFF2C2C2E),
-    surfaceMuted: Color(0xFF242426),
-    surfaceSunken: Color(0xFF3A3A3C),
+    muted: Color(0xFF242424),
+    surfaceRaised: Color(0xFF2C2C2C),
+    surfaceMuted: Color(0xFF242424),
+    surfaceSunken: Color(0xFF3A3A3A),
     // ── Text ──
     foreground: Color(0xFFFFFFFF),
     secondaryLabel: Color(0x99EBEBF5),
@@ -141,10 +143,10 @@ class McColors extends ThemeExtension<McColors> {
     quaternaryLabel: Color(0x2EEBEBF5),
     inverseLabel: Color(0xFF000000),
     // ── Divider ──
-    separator: Color(0x33545458),
-    border: Color(0xFF3A3A3C),
-    borderStrong: Color(0xFF545458),
-    input: Color(0xFF242426),
+    separator: Color(0x33545454),
+    border: Color(0xFF3A3A3A),
+    borderStrong: Color(0xFF545454),
+    input: Color(0xFF242424),
     // ── Semantic ──
     success: Color(0xFF30D158),
     successSoft: Color(0x2630D158),
@@ -165,10 +167,10 @@ class McColors extends ThemeExtension<McColors> {
     yellowSoft: Color(0x26FFD60A),
     // ── Effects ──
     onAccent: Color(0xFFFFFFFF),
-    selectionFill: Color(0x33787880),
+    selectionFill: Color(0x33787878),
     shadowColor: Color(0x00000000),
-    skeletonBase: Color(0xFF2C2C2E),
-    skeletonHighlight: Color(0xFF3A3A3C),
+    skeletonBase: Color(0xFF2C2C2C),
+    skeletonHighlight: Color(0xFF3A3A3A),
     hot: Color(0xFFFF7A00),
   );
 

@@ -6,16 +6,13 @@ class BottomSheetDemo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = context.mc;
-
     return McPageScaffold(
       title: '弹出层 & 反馈',
       navigationBarStyle: McNavigationBarStyle.compact,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('BottomSheet 底部弹出层', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('BottomSheet 底部弹出层')),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -29,15 +26,18 @@ class BottomSheetDemo extends StatelessWidget {
                 child: const Text('打开三档弹层'),
               ),
               McButton.secondary(
-                onPressed: () => _showStackedSheet(context),
+                onPressed: () => _openStackedSheet(context),
                 child: const Text('打开卡片堆叠 Sheet'),
+              ),
+              McButton.secondary(
+                onPressed: () => _showActionSheet(context),
+                child: const Text('打开操作表'),
               ),
             ],
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('Toast 消息提示', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('Toast 消息提示')),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -61,8 +61,7 @@ class BottomSheetDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 28),
-          _sectionTitle('Confirm 确认对话框', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('Confirm 确认对话框')),
           McButton.danger(
             onPressed: () => _showConfirm(context),
             child: const Text('删除确认'),
@@ -72,22 +71,78 @@ class BottomSheetDemo extends StatelessWidget {
     );
   }
 
-  void _showStackedSheet(BuildContext context) {
+  void _openStackedSheet(BuildContext context, {int level = 1}) {
     showMcSheet<void>(
       context: context,
-      builder: (ctx) => McPageScaffold(
-        title: '卡片堆叠 Sheet',
+      builder: (sheetContext) => McPageScaffold(
+        title: '堆叠模态页 #$level',
         navigationBarStyle: McNavigationBarStyle.compact,
         leading: CupertinoButton(
           padding: EdgeInsets.zero,
-          onPressed: () => Navigator.of(ctx).pop(),
+          onPressed: () => Navigator.of(sheetContext).pop(),
           child: const Text('关闭'),
         ),
-        child: McCard.elevated(
-          child: Text(
-            '底层页面向后缩放 0.9165× 并过渡 12pt 圆角，支持下拉关闭；宽屏自动居中为玻璃模态窗。',
-            style: McTextStyles.subhead(ctx),
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            McCard.elevated(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'showMcSheet 卡片景深堆叠',
+                    style: McTextStyles.navTitle(sheetContext),
+                  ),
+                  const SizedBox(height: McSpacing.xs),
+                  Text(
+                    '手机端采用原生 CupertinoSheetRoute：底层页面缩小至 0.9165× 并过渡为 12pt 圆角，顶部留白 8%，支持下拉关闭与多层堆叠；平板/桌面端自动切换为居中玻璃模态窗。',
+                    style: McTextStyles.subhead(sheetContext)
+                        .copyWith(color: sheetContext.mc.secondaryLabel),
+                  ),
+                  const SizedBox(height: McSpacing.md),
+                  Wrap(
+                    spacing: McSpacing.xs,
+                    runSpacing: McSpacing.xs,
+                    children: [
+                      McButton.primary(
+                        size: McButtonSize.medium,
+                        onPressed: () =>
+                            _openStackedSheet(sheetContext, level: level + 1),
+                        child: Text('再叠加一层 (#${level + 1})'),
+                      ),
+                      McButton.secondary(
+                        size: McButtonSize.medium,
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                        child: const Text('返回上一层'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showActionSheet(BuildContext context) {
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (context) => McActionSheet(
+        title: const Text('外观'),
+        message: const Text('选择应用的显示模式'),
+        actions: [
+          for (final label in const ['跟随系统', '浅色', '深色'])
+            McActionSheetAction(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(label),
+            ),
+        ],
+        cancelButton: McActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
         ),
       ),
     );
@@ -106,25 +161,23 @@ class BottomSheetDemo extends StatelessWidget {
           const SizedBox(height: 8),
           const Text('拖动顶部手柄，在三档高度间切换。'),
           const SizedBox(height: 16),
-          McCard.grouped(
-            child: Column(
-              children: [
-                for (final name in const [
-                  '图书馆',
-                  '教学楼',
-                  '体育馆',
-                  '学生中心',
-                  '食堂',
-                  '校医院',
-                  '校园书店',
-                  '行政楼',
-                ])
-                  McListTile(
-                    leading: const Icon(CupertinoIcons.location),
-                    title: Text(name),
-                  ),
-              ],
-            ),
+          McSection(
+            children: [
+              for (final name in const [
+                '图书馆',
+                '教学楼',
+                '体育馆',
+                '学生中心',
+                '食堂',
+                '校医院',
+                '校园书店',
+                '行政楼',
+              ])
+                McListTile(
+                  leading: const Icon(CupertinoIcons.location),
+                  title: Text(name),
+                ),
+            ],
           ),
         ],
       ),
@@ -142,25 +195,19 @@ class BottomSheetDemo extends StatelessWidget {
           children: [
             Text('分享到', style: m.textSection),
             const SizedBox(height: 16),
-            McCard.grouped(
-              child: Column(
-                children: [
-                  McListTile(
-                    leading: Icon(CupertinoIcons.paperplane, color: m.primary),
-                    title: const Text('发送给好友'),
-                    onTap: () => Navigator.of(ctx).pop(),
-                  ),
-                  Container(
-                    height: 0.5,
-                    color: m.separator.withValues(alpha: 0.5),
-                  ),
-                  McListTile(
-                    leading: Icon(CupertinoIcons.link, color: m.primary),
-                    title: const Text('复制链接'),
-                    onTap: () => Navigator.of(ctx).pop(),
-                  ),
-                ],
-              ),
+            McSection(
+              children: [
+                McListTile(
+                  leading: Icon(CupertinoIcons.paperplane, color: m.primary),
+                  title: const Text('发送给好友'),
+                  onTap: () => Navigator.of(ctx).pop(),
+                ),
+                McListTile(
+                  leading: Icon(CupertinoIcons.link, color: m.primary),
+                  title: const Text('复制链接'),
+                  onTap: () => Navigator.of(ctx).pop(),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             McButton.secondary(
@@ -186,8 +233,4 @@ class BottomSheetDemo extends StatelessWidget {
       McFeedback.showSuccess(context, message: '已删除');
     }
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

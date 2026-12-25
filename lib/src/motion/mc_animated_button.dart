@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
+import 'mc_jelly.dart';
 import 'mc_motion.dart';
 
 /// Unified press feedback: a slight press-in with a calm recovery.
@@ -48,6 +49,7 @@ class _McAnimatedButtonState extends State<McAnimatedButton>
     value: 1,
   );
   bool _reduced = false;
+  bool _jelly = false;
   bool _pressed = false;
   bool _focused = false;
   Offset? _pointerDownPosition;
@@ -56,6 +58,12 @@ class _McAnimatedButtonState extends State<McAnimatedButton>
 
   void _setPressed(bool value) {
     if (_pressed == value || !mounted) return;
+    if (value) {
+      // Reduce Motion can change without rebuilding this widget. Not read on
+      // release, which also happens while the button is being removed.
+      _reduced = McMotion.reduceMotionOf(context);
+      _jelly = McJelly.isActive(context);
+    }
     setState(() => _pressed = value);
     _syncScale(value && _interactive && widget.enableFeedback, _reduced);
   }
@@ -64,6 +72,7 @@ class _McAnimatedButtonState extends State<McAnimatedButton>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduced = McMotion.reduceMotionOf(context);
+    _jelly = McJelly.isActive(context);
     if (_reduced) _scale.value = 1;
   }
 
@@ -73,12 +82,26 @@ class _McAnimatedButtonState extends State<McAnimatedButton>
     super.dispose();
   }
 
+  /// Points the longest side grows by with Liquid Glass, where controls swell
+  /// under the finger instead of sinking in.
+  static const double _jellyGrowth = 8;
+
+  double get _pressedScale {
+    if (!_jelly || widget.scaleOnPress == 1) return widget.scaleOnPress;
+    final longest = context.size?.longestSide ?? 0;
+    return longest > 0 ? 1 + _jellyGrowth / longest : 1;
+  }
+
   void _syncScale(bool pressed, bool reduced) {
-    final target = pressed && !reduced ? widget.scaleOnPress : 1.0;
+    final target = pressed && !reduced ? _pressedScale : 1.0;
     McMotion.springTo(
       _scale,
       target,
-      spring: McMotion.springA,
+      spring: !_jelly
+          ? McMotion.springA
+          : pressed
+          ? McJelly.press
+          : McJelly.release,
       reduceMotion: reduced || widget.duration == Duration.zero,
     );
   }

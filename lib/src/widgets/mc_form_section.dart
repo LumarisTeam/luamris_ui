@@ -1,11 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_spacing.dart';
 import '../theme/mc_text_styles.dart';
-import 'mc_card.dart';
+import 'mc_section.dart';
 
 // =============================================================================
 // McFormSection — Apple HIG inset-grouped form section
@@ -39,9 +38,7 @@ class _McFormSectionScope extends InheritedWidget {
       data != oldWidget.data;
 }
 
-/// An Apple HIG inset-grouped form section (`CupertinoFormSection.insetGrouped`
-/// style) with optional footnote [header] and [footer], smooth-corner surface,
-/// and 0.5pt hairline dividers between rows.
+/// A [McSection] for form fields.
 ///
 /// Any [McField] placed inside [McFormSection] automatically switches to the
 /// borderless Cupertino form-row style (`McFieldStyle.grouped`). Pass
@@ -71,8 +68,7 @@ class McFormSection extends StatelessWidget {
     this.radius,
   });
 
-  /// Optional section header displayed above the grouped card in HIG footnote
-  /// style.
+  /// Optional header above the grouped card, styled like [McSection.header].
   final Widget? header;
 
   /// Optional section footer displayed below the grouped card in HIG footnote
@@ -86,8 +82,7 @@ class McFormSection extends StatelessWidget {
   /// [McFormRow] widgets.
   final double? labelWidth;
 
-  /// Leading indent for hairline dividers between rows. Defaults to
-  /// [McSpacing.listDividerIndent] (16pt).
+  /// Overrides where the separators between rows start.
   final double? dividerIndent;
 
   /// Optional outer margin around the entire section (including header/footer).
@@ -105,65 +100,17 @@ class McFormSection extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final m = context.mc;
-    final footnoteStyle = McTextStyles.footnote(context);
-    final effectiveIndent = dividerIndent ?? McSpacing.listDividerIndent;
-
-    final rows = <Widget>[];
-    for (var i = 0; i < children.length; i++) {
-      rows.add(children[i]);
-      if (i < children.length - 1) {
-        rows.add(
-          Divider(
-            height: 0.5,
-            thickness: 0.5,
-            indent: effectiveIndent,
-            color: m.separator.withValues(alpha: 0.2),
-          ),
-        );
-      }
-    }
-
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (header != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
-            child: Semantics(
-              header: true,
-              child: DefaultTextStyle.merge(
-                style: footnoteStyle,
-                child: header!,
-              ),
-            ),
-          ),
-        McCard.grouped(
-          radius: radius,
-          child: _McFormSectionScope(
-            data: McFormSectionData(labelWidth: labelWidth),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: rows,
-            ),
-          ),
-        ),
-        if (footer != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
-            child: DefaultTextStyle.merge(
-              style: footnoteStyle,
-              child: footer!,
-            ),
-          ),
-      ],
-    );
-
-    return margin == null ? content : Padding(padding: margin!, child: content);
-  }
+  Widget build(BuildContext context) => _McFormSectionScope(
+    data: McFormSectionData(labelWidth: labelWidth),
+    child: McSection(
+      header: header,
+      footer: footer,
+      dividerIndent: dividerIndent,
+      margin: margin,
+      radius: radius,
+      children: children,
+    ),
+  );
 }
 
 // =============================================================================
@@ -229,7 +176,7 @@ class McFormRow extends StatelessWidget {
     Widget? leadingWidget;
     if (prefix != null) {
       leadingWidget = DefaultTextStyle.merge(
-        style: McTextStyles.callout(context),
+        style: McTextStyles.callout(context).copyWith(fontSize: 17),
         child: IconTheme.merge(
           data: IconThemeData(size: 18, color: m.secondaryLabel),
           child: prefix!,
@@ -256,18 +203,14 @@ class McFormRow extends StatelessWidget {
                 ? AlignmentDirectional.centerEnd
                 : AlignmentDirectional.centerStart,
             child: DefaultTextStyle.merge(
-              style: McTextStyles.callout(context),
+              style: McTextStyles.callout(context).copyWith(fontSize: 17),
               child: child,
             ),
           ),
         ),
         if (showChevron) ...[
           const SizedBox(width: 6),
-          Icon(
-            CupertinoIcons.chevron_right,
-            size: 16,
-            color: m.tertiaryLabel,
-          ),
+          Icon(CupertinoIcons.chevron_right, size: 16, color: m.tertiaryLabel),
         ],
       ],
     );

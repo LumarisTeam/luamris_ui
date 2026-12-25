@@ -1,10 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 
-import 'pages/home_page.dart';
-
-enum _AppMode { materialSystem, cupertinoSystem }
+import 'pages/shell_page.dart';
+import 'settings.dart';
 
 void main() {
   runApp(const ExampleApp());
@@ -13,25 +11,44 @@ void main() {
 class ExampleApp extends StatelessWidget {
   const ExampleApp({super.key});
 
-  final _AppMode _mode = _AppMode.cupertinoSystem;
-
   @override
   Widget build(BuildContext context) {
-    final isMaterial = _mode == _AppMode.materialSystem;
-
-    if (isMaterial) {
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: McThemeData.materialTheme(McColors.light),
-        darkTheme: McThemeData.materialTheme(McColors.dark),
-        home: HomePage(),
-      );
-    }
-
     return CupertinoApp(
       debugShowCheckedModeBanner: false,
-      builder: (context, child) => McThemeData.wrap(child: child!),
-      home: HomePage(),
+      builder: (context, child) => ListenableBuilder(
+        listenable: exampleSettings,
+        child: child,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          final brightness = switch (exampleSettings.appearance) {
+            ExampleAppearance.system => media.platformBrightness,
+            ExampleAppearance.light => Brightness.light,
+            ExampleAppearance.dark => Brightness.dark,
+          };
+          return MediaQuery(
+            data: media.copyWith(
+              platformBrightness: brightness,
+              textScaler: exampleSettings.textScale == 1
+                  ? null
+                  : TextScaler.linear(
+                      media.textScaler.scale(16) /
+                          16 *
+                          exampleSettings.textScale,
+                    ),
+            ),
+            child: McGlassTheme(
+              style: exampleSettings.liquidGlass
+                  ? McGlassStyle.liquid
+                  : McGlassStyle.frosted,
+              child: McThemeData.wrap(
+                colors: exampleSettings.colorsFor(brightness),
+                child: child!,
+              ),
+            ),
+          );
+        },
+      ),
+      home: const ShellPage(),
     );
   }
 }

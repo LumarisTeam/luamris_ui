@@ -1,49 +1,120 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:luamris_ui/luamris_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('renders a title without a back button at the root', (
-    tester,
+  testWidgets('show cupertino back button when route can pop', (
+    WidgetTester tester,
   ) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(appBar: McAppBar(title: '标题')),
+        navigatorKey: navigatorKey,
+        home: const Scaffold(appBar: McAppBar(title: 'Home')),
       ),
     );
 
-    expect(find.text('标题'), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    final backButton = find.byIcon(CupertinoIcons.chevron_back);
+    expect(backButton, findsNothing);
+
+    navigatorKey.currentState!.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(appBar: McAppBar(title: 'Details')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Details'), findsOneWidget);
+    expect(backButton, findsOneWidget);
+
+    await tester.tap(backButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(backButton, findsNothing);
   });
 
-  testWidgets('shows a back button and pops the route', (tester) async {
+  testWidgets('render frosted glass backdrop when translucent is true', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const Scaffold(appBar: McAppBar(title: '详情')),
-                ),
-              ),
-              child: const Text('push'),
+      const MaterialApp(
+        home: Scaffold(
+          extendBodyBehindAppBar: true,
+          appBar: McAppBar(title: 'Frosted'),
+          body: SizedBox.expand(),
+        ),
+      ),
+    );
+
+    expect(find.byType(McFrostedBar), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    final McFrostedBar bar = tester.widget(find.byType(McFrostedBar));
+    expect(bar.showBottomBorder, isFalse);
+  });
+
+  testWidgets('omit frosted glass when translucent is false', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          appBar: McAppBar(title: 'Plain', translucent: false),
+          body: SizedBox.expand(),
+        ),
+      ),
+    );
+
+    expect(find.byType(McFrostedBar), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('render progressive blur when top padding is positive', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(padding: EdgeInsets.only(top: 59)),
+          child: Scaffold(
+            body: Stack(
+              children: [
+                SizedBox.expand(),
+                Positioned(top: 0, left: 0, right: 0, child: McStatusBarBlur()),
+              ],
             ),
           ),
         ),
       ),
     );
 
-    await tester.tap(find.text('push'));
-    await tester.pumpAndSettle();
+    expect(find.byType(McStatusBarBlur), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNWidgets(5));
+    expect(
+      find.descendant(
+        of: find.byType(McStatusBarBlur),
+        matching: find.byType(IgnorePointer),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSize(find.byType(McStatusBarBlur)).height,
+      59 + McStatusBarBlur.defaultExtraExtent,
+    );
+  });
 
-    final back = find.byIcon(Icons.arrow_back);
-    expect(back, findsOneWidget);
+  testWidgets('hide progressive blur when top padding is zero', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(padding: EdgeInsets.zero),
+          child: Scaffold(body: McStatusBarBlur()),
+        ),
+      ),
+    );
 
-    await tester.tap(back);
-    await tester.pumpAndSettle();
-    expect(find.text('详情'), findsNothing);
+    expect(find.byType(BackdropFilter), findsNothing);
   });
 
   testWidgets('renders a custom title widget', (tester) async {
@@ -54,5 +125,56 @@ void main() {
     );
 
     expect(find.text('自定义'), findsOneWidget);
+  });
+
+  testWidgets('a solid background color replaces the frosted bar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          appBar: McAppBar(title: 'Solid', backgroundColor: Color(0xFF112233)),
+        ),
+      ),
+    );
+
+    expect(find.byType(McFrostedBar), findsNothing);
+    expect(
+      tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+      const Color(0xFF112233),
+    );
+  });
+
+  testWidgets('showBackButton and onBackPressed control the back button', (
+    tester,
+  ) async {
+    var pressed = 0;
+    Widget page(McAppBar bar) => MaterialApp(home: Scaffold(appBar: bar));
+    final back = find.byIcon(CupertinoIcons.chevron_back);
+
+    await tester.pumpWidget(page(McAppBar(onBackPressed: () => pressed++)));
+    await tester.tap(back);
+    expect(pressed, 1);
+
+    await tester.pumpWidget(
+      page(McAppBar(onBackPressed: () => pressed++, showBackButton: false)),
+    );
+    expect(back, findsNothing);
+  });
+
+  testWidgets('a main page title lines up with McPageHeader', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          appBar: McAppBar(title: 'Bar', isMainPage: true),
+          body: McPageHeader(title: 'Header'),
+        ),
+      ),
+    );
+
+    expect(
+      tester.getTopLeft(find.text('Bar')).dx,
+      tester.getTopLeft(find.text('Header')).dx,
+    );
   });
 }

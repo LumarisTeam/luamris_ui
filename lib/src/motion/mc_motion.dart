@@ -23,8 +23,17 @@ abstract final class McMotion {
   ///   curve: McMotion.defaultCurve,
   /// )
   /// ```
+  ///
+  /// iOS Reduce Motion is only reported through
+  /// `AccessibilityFeatures.reduceMotion`; it does not set
+  /// [MediaQueryData.disableAnimations].
   static bool reduceMotionOf(BuildContext context) =>
-      MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+      (View.maybeOf(context)
+              ?.platformDispatcher
+              .accessibilityFeatures
+              .reduceMotion ??
+          false);
 
   // ── Durations ─────────────────────────────────────────────────────────────
 

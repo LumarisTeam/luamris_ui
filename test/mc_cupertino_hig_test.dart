@@ -79,58 +79,6 @@ void main() {
       );
     });
 
-    testWidgets(
-      'McCard.groupedList indents dividers according to leading icon',
-      (tester) async {
-        await tester.pumpWidget(
-          _wrap(
-            Scaffold(
-              body: Column(
-                children: [
-                  McCard.groupedList(
-                    key: const Key('plain-group'),
-                    children: const [
-                      McListTile(title: Text('A')),
-                      McListTile(title: Text('B')),
-                    ],
-                  ),
-                  McCard.groupedList(
-                    key: const Key('leading-group'),
-                    children: const [
-                      McListTile(
-                        leading: Icon(CupertinoIcons.bell),
-                        title: Text('A'),
-                      ),
-                      McListTile(
-                        leading: Icon(CupertinoIcons.gear),
-                        title: Text('B'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-
-        final plainDivider = tester.widget<Divider>(
-          find.descendant(
-            of: find.byKey(const Key('plain-group')),
-            matching: find.byType(Divider),
-          ),
-        );
-        final leadingDivider = tester.widget<Divider>(
-          find.descendant(
-            of: find.byKey(const Key('leading-group')),
-            matching: find.byType(Divider),
-          ),
-        );
-
-        expect(plainDivider.indent, McSpacing.listDividerIndent);
-        expect(leadingDivider.indent, McSpacing.listDividerIndentWithLeading);
-      },
-    );
-
     testWidgets('McButton supports small, medium, and large HIG presets', (
       tester,
     ) async {

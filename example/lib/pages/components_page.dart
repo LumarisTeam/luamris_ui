@@ -17,7 +17,8 @@ import 'sidebar_demo.dart';
 import 'toolbar_demo.dart';
 import 'skeleton_demo.dart';
 import 'motion_demo.dart';
-import 'cupertino_hig_demo.dart';
+import 'controls_demo.dart';
+import 'navigation_demo.dart';
 
 typedef _DemoEntry = ({
   IconData icon,
@@ -26,14 +27,16 @@ typedef _DemoEntry = ({
   Widget page,
 });
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+/// Catalog of the components: a list on phones, a sidebar with a preview on
+/// wide screens.
+class ComponentsPage extends StatefulWidget {
+  const ComponentsPage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<ComponentsPage> createState() => _ComponentsPageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _ComponentsPageState extends State<ComponentsPage> {
   static const List<({String title, List<_DemoEntry> entries})> _groups = [
     (
       title: '基础组件',
@@ -41,7 +44,7 @@ class _HomePageState extends State<HomePage> {
         (
           icon: CupertinoIcons.circle_grid_3x3_fill,
           title: '按钮 McButton',
-          subtitle: 'primary · secondary · ghost · danger',
+          subtitle: '四种样式 · 尺寸 · 图标 · 加载中 · 顶栏按钮组',
           page: ButtonsDemo(),
         ),
         (
@@ -52,8 +55,8 @@ class _HomePageState extends State<HomePage> {
         ),
         (
           icon: CupertinoIcons.list_bullet,
-          title: '列表 McListTile',
-          subtitle: 'leading · title · subtitle · trailing',
+          title: '列表与分组',
+          subtitle: 'McSection · McListTile · McEventTile · McSwipeAction',
           page: ListTilesDemo(),
         ),
         (
@@ -89,8 +92,14 @@ class _HomePageState extends State<HomePage> {
       ],
     ),
     (
-      title: '输入与反馈',
+      title: '输入',
       entries: [
+        (
+          icon: CupertinoIcons.slider_horizontal_3,
+          title: '选择控件',
+          subtitle: '分段 · 开关 · 滑块 · 勾选 · 搜索',
+          page: ControlsDemo(),
+        ),
         (
           icon: CupertinoIcons.pencil,
           title: '表单 McField',
@@ -103,16 +112,21 @@ class _HomePageState extends State<HomePage> {
           subtitle: '3 + 3 · 粘贴 · 验证与重试',
           page: CodeFieldDemo(),
         ),
+      ],
+    ),
+    (
+      title: '弹出与反馈',
+      entries: [
         (
           icon: CupertinoIcons.rectangle_stack,
           title: '弹出层 & 反馈',
-          subtitle: 'BottomSheet · Toast · Confirm',
+          subtitle: '底部弹层 · 堆叠模态 · 操作表 · 提示条',
           page: BottomSheetDemo(),
         ),
         (
           icon: CupertinoIcons.chevron_down_circle,
-          title: '下拉菜单 McPopoverMenu',
-          subtitle: '锚定 · 自动避让 · 勾选',
+          title: '菜单',
+          subtitle: 'McPopoverMenu · McContextMenu',
           page: PopoverMenuDemo(),
         ),
         (
@@ -126,6 +140,12 @@ class _HomePageState extends State<HomePage> {
     (
       title: '导航与布局',
       entries: [
+        (
+          icon: CupertinoIcons.device_phone_portrait,
+          title: '页面与导航',
+          subtitle: '大标题 · 标签页 · 转场 · 自适应导航',
+          page: NavigationDemo(),
+        ),
         (
           icon: CupertinoIcons.wrench,
           title: 'macOS 工具栏',
@@ -143,12 +163,6 @@ class _HomePageState extends State<HomePage> {
           title: '响应式布局',
           subtitle: 'McResponsive · McTwoPane',
           page: ResponsiveDemo(),
-        ),
-        (
-          icon: CupertinoIcons.device_phone_portrait,
-          title: 'Cupertino HIG 规范',
-          subtitle: 'Sheet 堆叠 · 分段控制 · 上下文菜单 · 自适应壳',
-          page: CupertinoHigDemo(),
         ),
       ],
     ),
@@ -228,12 +242,12 @@ class _HomePageState extends State<HomePage> {
       title: 'Luamris UI',
       maxContentWidth: 640,
       searchConfig: McPageSearchConfig(
-        placeholder: '搜索组件与规范…',
+        placeholder: '搜索组件',
         cancelText: '取消',
         onChanged: (value) => setState(() => _searchQuery = value.trim()),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (filteredGroups.isEmpty)
             const McEmpty.placeholder(
@@ -242,15 +256,8 @@ class _HomePageState extends State<HomePage> {
               description: '请尝试其他关键词',
             ),
           for (final group in filteredGroups) ...[
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 12, bottom: 8),
-              child: Semantics(
-                header: true,
-                child: Text(group.title, style: m.textSection),
-              ),
-            ),
-            McCard.groupedList(
-              dividerIndent: 62,
+            McSection(
+              header: Text(group.title),
               children: [
                 for (final entry in group.entries)
                   McListTile(

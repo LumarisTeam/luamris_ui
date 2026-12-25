@@ -14,7 +14,7 @@ dependencies:
   luamris_ui:
     git:
       url: https://github.com/LumarisTeam/luamris_ui
-      ref: v0.5.5
+      ref: v0.6.0
 ```
 
 ```dart
@@ -146,13 +146,30 @@ final primary = context.mc.primary;      // Color，主色调
 
 ---
 
+## 示例应用
+
+```bash
+cd example && flutter run
+```
+
+底部导航分三部分：**组件**逐个演示，**样式**切换液态玻璃、深浅色、主题色和文字大小并列出全部令牌，**综合**用这些组件拼成一个课表页面。在「样式」里的改动对整个示例即时生效。
+
+---
+
 ## 组件
 
 ### 页面
 
 | 组件 | 说明 |
 |------|------|
-| `McPageScaffold` | 全页脚手架，large / compact 导航栏，响应式居中，支持底部固定栏；默认使用 `groupedBackground` 页面背景（可用 `backgroundColor:` 覆盖） |
+| `McPageScaffold` | 全页脚手架，`CupertinoApp` 和 `MaterialApp` 都能用。内容滚到 `McAppBar` 下方并延伸到屏幕底边，内边距自动包含顶栏和安全区；支持大标题 / 紧凑标题、下拉刷新、内嵌搜索、底部固定栏和宽屏居中，默认背景 `groupedBackground` |
+| `McPageScaffold.builder` | 给自带滚动容器的页面用，例如标签页；把顶栏和安全区高度传给 `bodyBuilder` |
+| `McAppBar` | 顶栏：液态玻璃下按钮悬浮在玻璃胶囊里，否则是整条毛玻璃；`isMainPage: true` 时标题靠左、没有返回键 |
+| `McPageHeader` | 跟着内容滚动的主页面页头，与 `isMainPage` 的 `McAppBar` 对齐 |
+| `McTabBar` | 放在 `McAppBar.bottom` 的标签栏 |
+| `McStatusBarBlur` | 没有固定顶栏的页面用它虚化状态栏下方的内容 |
+| `McPlatformViewScope` | 包住含 WebView 或原生地图的页面，浮层改用毛玻璃 |
+
 
 ### 按钮 — `McButton`
 
@@ -162,6 +179,19 @@ final primary = context.mc.primary;      // Color，主色调
 | `.secondary(onPressed:, child:)` | 次要按钮，muted 背景 |
 | `.ghost(onPressed:, child:)` | 透明按钮，仅文字 |
 | `.danger(onPressed:, child:)` | 红色危险操作按钮 |
+
+`icon` 在文字前加图标，`loading: true` 换成转圈并忽略点按，`expand: true` 占满可用宽度。液态玻璃下实心按钮是胶囊形，否则是圆角矩形。
+
+### 其他输入控件
+
+| 组件 | 说明 |
+|------|------|
+| `McSwitch` | 开关 |
+| `McSlider` | 滑块，参数与 Material `Slider` 相同，支持 `divisions` |
+| `McCheckbox` | 圆形勾选框，44pt 触控区域，用 `semanticLabel` 提供朗读文字 |
+| `McSearchField` | 搜索框 |
+
+都随 `McGlassTheme` 切换外观。
 
 ### 卡片 — `McCard`
 
@@ -188,45 +218,41 @@ final primary = context.mc.primary;      // Color，主色调
 | `McListTile` | 列表行：标题 + 副标题 + leading / trailing，支持内置水波反馈、点击、长按、选中、禁用、内建 chevron、自定义圆角与文字样式 |
 | `McStatChip` | 图标 + 文字统计 chip（点赞数、浏览数等） |
 
+### 分组 — `McSection`
+
+外观与 SwiftUI 的 `Section`（iOS 26 inset grouped）一致：标题 17pt 半粗、次要文字色，与行内文字左对齐；分隔线从上一行的**文字**开始，图标多大都能对齐。
+
 ```dart
-McCard.grouped(
-  child: Column(
-    children: [
-      McListTile(
-        title: const Text('通知'),
-        showChevron: true,
-        onTap: () {},
-      ),
-      McListTile(
-        title: const Text('当前选中项'),
-        selected: true,
-        onTap: () {},
-      ),
-      McListTile(
-        title: const Text('禁用项'),
-        enabled: false,
-      ),
-    ],
+McSection(
+  header: const Text('配置'),
+  trailing: McSectionAction(
+    icon: CupertinoIcons.arrow_2_circlepath,
+    label: '刷新',
+    loading: isRefreshing,
+    onPressed: refresh,
   ),
+  footer: const Text('每天自动更新一次。'),
+  children: [
+    McListTile(
+      leading: const Icon(CupertinoIcons.bell, size: 20),
+      title: const Text('通知'),
+      showChevron: true,
+      onTap: openNotifications,
+    ),
+    const McListTile(title: Text('禁用项'), enabled: false),
+  ],
 );
 ```
 
-### McListTile 水波反馈（v0.5.5）
+| 组件 | 说明 |
+|------|------|
+| `McSection` | 标题、卡片、分隔线和脚注；高度为 0 的行不画分隔线 |
+| `McSectionHeader` | 只要标题行时用，例如标题下面是卡片网格 |
+| `McSectionAction` | 标题行右侧的主题色按钮：传 `icon` 显示图标，否则显示 `label` 文字 |
+| `McSliverSection` | 懒加载版本，用在 `CustomScrollView` 里显示很长的列表 |
+| `McSeparatorAnchor` | 自定义行用它包住文字，分隔线就从这里开始；`McListTile`、`McEventTile` 已内置 |
 
-设置 `onTap` 或 `onLongPress` 后自动显示水波反馈，无需额外包裹 `InkWell`。
-可直接放入 `CupertinoApp` 或不透明卡片，水波按行的平滑圆角裁剪。
-在分组卡片内将行圆角设为零，由外层卡片统一裁剪：
-
-```dart
-McCard.grouped(
-  child: McListTile(
-    title: const Text('设置'),
-    borderRadius: BorderRadius.zero,
-    showChevron: true,
-    onTap: openSettings,
-  ),
-)
-```
+`McCard.groupedList` 是没有标题的 `McSection`，`McFormSection` 在它的基础上统一表单标签宽度。分组内的 `McListTile` 默认直角（由卡片裁剪）、标题 17pt。
 
 ### 状态 — `McEmpty`
 
@@ -249,6 +275,39 @@ McCard.grouped(
 | `McAvatar` | 支持网络图片（PNG / JPEG / SVG / DiceBear），首字母回退 |
 | `McNetworkImage` | 磁盘缓存网络图片，自动计算内存缓存分辨率 |
 
+### 玻璃表面 — `McGlass`
+
+`McGlass` 是悬浮控件共用的圆角玻璃表面，底栏、菜单、对话框、操作表、toast、底部弹层和 `McCard.glass` 都通过它绘制。
+
+| 样式 | 效果 | 条件 |
+|------|------|------|
+| `McGlassStyle.liquid`（默认） | 液态玻璃，边缘折射 | iOS 26 及以上、支持着色器滤镜、未开启高对比度；不满足时自动用 `frosted` |
+| `McGlassStyle.frosted` | 高斯模糊加半透明底色 | 所有平台 |
+
+用 `McGlassTheme` 切换整个应用的样式。菜单、对话框和 Toast 位于根 Overlay，所以要放在 `builder` 里：
+
+```dart
+MaterialApp(
+  builder: (context, child) =>
+      McGlassTheme(style: McGlassStyle.frosted, child: child!),
+);
+```
+
+`density` 控制液态玻璃的厚度：`regular` 适合只有图标和短标签的栏，`thick`（默认）适合带文字的面板，`sheet` 适合放列表和表单的弹层。普通内容卡片请用不透明的 `McCard.flat`。玻璃里再放玻璃时，内层会自动变成半透明填充。
+
+盖在 WebView、原生地图等平台视图上的控件要用 `McGlassStyle.frosted`，着色器取不到它们的画面。用 `McGlassTheme` 包住页面即可，从该页打开的弹窗、菜单和 toast 会沿用。
+
+### 果冻动效 — `McJellyPress` / `McJellyPop`
+
+库内的按钮和弹出层已自带。自定义控件可以这样加：
+
+```dart
+McJellyPress(child: MyGlassButton()); // 按下胀开、跟手拉伸、松手回弹
+McJellyPop(child: McGlass(radius: 24, child: content)); // 出现时过冲后落位
+```
+
+两者只在液态玻璃下生效，并遵循系统的「减弱动态效果」。
+
 ### 弹出层
 
 | 函数 | 说明 |
@@ -262,7 +321,7 @@ McCard.grouped(
 | `showMcInputDialog()` | 输入框对话框，返回 `String?`，支持密码、初始值、键盘类型 |
 | `showMcDialog<T>()` | 通用多操作对话框，支持任意返回值、异步回调、`autoPop` |
 
-所有对话框沿用同一套玻璃拟态视觉（`BackdropFilter` + 半透明表面 + 圆角按钮）。
+所有对话框沿用同一套玻璃表面（`McGlass`）和圆角按钮。
 
 `showMcBottomSheet` 默认是悬浮卡片样式：左右及底部各 8 的留白，四角统一 24 圆角，顶部带拖拽手柄。传 `showCloseButton: true` 可在左上角显示圆形关闭按钮；不需要手柄传 `showHandle: false`；要恢复贴底样式传 `floating: false`。
 
@@ -314,7 +373,7 @@ final name = await showMcInputDialog(
 );
 ```
 
-> 需要 iOS 原生动作表时，直接使用 Flutter 的 `showCupertinoModalPopup` + `CupertinoActionSheet`。
+操作表用 `showCupertinoModalPopup` 搭配 `McActionSheet` / `McActionSheetAction`，参数与 `CupertinoActionSheet` 相同，不支持液态玻璃时自动显示 Cupertino 版本。
 
 ### 元素左右滑动
 
@@ -442,6 +501,31 @@ McShimmerLoading(
 
 > 一个内容区域只编排一层入场，避免嵌套淡入叠加；`McMotionEntrance` 会自动跳过内层。
 
+### 底栏 — `McBottomBar`
+
+手机端底栏。液态玻璃下是悬浮胶囊，否则是贴底的全宽毛玻璃栏，随 `McGlassTheme` 切换。配合 `extendBody: true` 使用，页面从 `MediaQuery.paddingOf(context).bottom` 取底部留白。
+
+```dart
+Scaffold(
+  extendBody: true,
+  body: currentPage,
+  bottomNavigationBar: McBottomBar(
+    items: const [
+      McBottomBarItem(
+        icon: Icon(CupertinoIcons.house),
+        selectedIcon: Icon(CupertinoIcons.house_fill),
+        label: '首页',
+      ),
+      McBottomBarItem(icon: Icon(CupertinoIcons.person), label: '我的'),
+    ],
+    selectedIndex: selectedIndex,
+    onItemSelected: (index) => setState(() => selectedIndex = index),
+  ),
+)
+```
+
+再次点按已选中的项也会触发 `onItemSelected`，可用来回到顶部或返回根页面。
+
 ### macOS 侧边栏
 
 从 `ios_club_app` 提取，保留 34px 导航行、20px 图标、5px 选中圆角和 Apple 字体。组件不依赖窗口插件、路由或状态管理。
@@ -530,7 +614,7 @@ McSidebarShell(
 
 操作从右向左移入溢出菜单；下拉按钮的操作在溢出菜单里显示为「分组 / 操作」。菜单支持方向键切换、Enter / Space 执行、Esc 或点击外部关闭，窗口尺寸变化时关闭。大字号可配合提高 `height` 使用。
 
-工具栏绘制在 Flutter 内容区，原生标题栏、红黄绿窗口按钮和窗口拖拽由宿主处理。`McSidebarShell.toolbar` 位于右侧内容顶部，与侧边栏并排；`example` 的「macOS 工具栏」页面演示了完整组合。
+工具栏绘制在 Flutter 内容区，原生标题栏、红黄绿窗口按钮和窗口拖拽由宿主处理。`McSidebarShell.toolbar` 位于右侧内容顶部，与侧边栏并排；`example` 的「组件 → macOS 工具栏」页面演示了完整组合。
 
 ### 响应式布局
 
@@ -573,19 +657,21 @@ McCodeField(
 
 #### Surface（表面色）
 
+表面、填充和边框用不带色相的中性灰，亮度与对应的 iOS 系统灰相同。系统灰（如 `#F2F2F7`）偏蓝，放在中性的页面底色上会让整页泛蓝。
+
 | Token | 亮色 | 暗色 | 用途 |
 |-------|------|------|------|
 | `.background` | `#FFFFFF` | `#000000` | 应用背景 |
 | `.groupedBackground` | `#F8F8F8` | `#000000` | 分组页面背景（`McPageScaffold` 默认） |
-| `.card` | `#FFFFFF` | `#1C1C1E` | 卡片 / 浮层背景 |
-| `.cardOverlay` | `#FFFFFF` × 70% | `#EBEBF5` × 12% | 悬浮/按压叠层 |
+| `.card` | `#FFFFFF` | `#1C1C1C` | 卡片 / 浮层背景 |
+| `.cardOverlay` | `#FFFFFF` × 70% | `#EBEBEB` × 12% | 悬浮/按压叠层 |
 | `.cardForeground` | `#000000` | `#FFFFFF` | 卡片上的文字 |
-| `.secondary` | `#F2F2F7` | `#2C2C2E` | 分组 / 次要背景 |
+| `.secondary` | `#F2F2F2` | `#2C2C2C` | 分组 / 次要背景 |
 | `.secondaryForeground` | `#000000` | `#FFFFFF` | 次要背景上的文字 |
-| `.muted` | `#EFEFF4` | `#242426` | 三级背景 |
-| `.surfaceRaised` | `#F2F2F7` | `#2C2C2E` | 抬升表面 |
-| `.surfaceMuted` | `#EFEFF4` | `#242426` | 内嵌控件表面 |
-| `.surfaceSunken` | `#E5E5EA` | `#3A3A3C` | 凹陷表面 / 轨道 |
+| `.muted` | `#EFEFEF` | `#242424` | 三级背景 |
+| `.surfaceRaised` | `#F2F2F2` | `#2C2C2C` | 抬升表面 |
+| `.surfaceMuted` | `#EFEFEF` | `#242424` | 内嵌控件表面 |
+| `.surfaceSunken` | `#E5E5E5` | `#3A3A3A` | 凹陷表面 / 轨道 |
 
 #### Text（文字色）
 
@@ -601,10 +687,10 @@ McCodeField(
 
 | Token | 亮色 | 暗色 | 用途 |
 |-------|------|------|------|
-| `.separator` | `#3C3C43` × 20% | `#545458` × 20% | 分割线（半透明细线） |
-| `.border` | `#E5E5EA` | `#3A3A3C` | 细边框 |
-| `.borderStrong` | `#D1D1D6` | `#545458` | 强边框 / 拖拽条 |
-| `.input` | `#EFEFF4` | `#242426` | 输入框背景 |
+| `.separator` | `#3C3C3C` × 20% | `#545454` × 20% | 分割线（半透明细线） |
+| `.border` | `#E5E5E5` | `#3A3A3A` | 细边框 |
+| `.borderStrong` | `#D1D1D1` | `#545454` | 强边框 / 拖拽条 |
+| `.input` | `#EFEFEF` | `#242424` | 输入框背景 |
 
 #### Semantic（语义色）
 
@@ -632,10 +718,10 @@ context.mc.indigoSoft;  // 12% / 15%
 | Token | 亮色 | 暗色 | 用途 |
 |-------|------|------|------|
 | `.onAccent` | `#FFFFFF` | `#FFFFFF` | 强调色上的文字 |
-| `.selectionFill` | `#787880` × 12% | `#787880` × 20% | 列表选中 / 按压背景 |
+| `.selectionFill` | `#787878` × 12% | `#787878` × 20% | 列表选中 / 按压背景 |
 | `.shadowColor` | `#000000` × 10% | 透明 | 卡片阴影 |
-| `.skeletonBase` | `#EBEBF4` | `#2C2C2E` | 骨架屏底色 |
-| `.skeletonHighlight` | `#F4F4F4` | `#3A3A3C` | 骨架屏高光 |
+| `.skeletonBase` | `#EBEBEB` | `#2C2C2C` | 骨架屏底色 |
+| `.skeletonHighlight` | `#F4F4F4` | `#3A3A3A` | 骨架屏高光 |
 
 > iOS 风格别名也可用：`.appBackground`、`.cardBackground`、`.label`、`.danger`。
 > `context.mc.mutedForeground` 作为 `secondaryLabel` 的语义别名仍可用。

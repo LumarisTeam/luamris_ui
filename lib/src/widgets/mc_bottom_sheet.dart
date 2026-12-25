@@ -1,15 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/mc_haptics.dart';
+import '../motion/mc_jelly.dart';
 import '../motion/mc_motion.dart';
 import '../responsive/mc_responsive.dart';
 import '../theme/mc_context.dart';
+import '../theme/mc_glass.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
 
@@ -77,116 +78,130 @@ Future<T?> showMcBottomSheet<T>({
     'initialDetentIndex',
   );
 
-  return showCupertinoModalPopup<T>(
-    context: context,
-    builder: (sheetContext) {
-      final m = sheetContext.mc;
-      final isPhone = McResponsive.isPhone(sheetContext);
-      final maxWidth = McResponsive.sheetMaxWidth(sheetContext);
-      final hasDetents = isPhone && snapHeights.isNotEmpty;
-      final reservesBottomInset = isPhone && bottomInset > 0;
-      final safeArea = MediaQuery.paddingOf(sheetContext);
-      final movableSafePadding = hasDetents
-          ? EdgeInsets.only(
-              left: safeArea.left,
-              right: safeArea.right,
-              bottom: reservesBottomInset ? 0 : safeArea.bottom,
-            )
-          : EdgeInsets.zero;
-      // Tablets / desktop always use the dialog look. On phones the sheet
-      // floats unless the caller opts out — or it has to clear a tab bar.
-      final isFloating = !isPhone || floating || bottomInset > 0;
-      final radius = isFloating ? McRadii.xl : McRadii.sheetTop;
-      final borderRadius = isFloating
-          ? BorderRadius.circular(radius)
-          : BorderRadius.vertical(
-              top: Radius.circular(radius),
-              bottom: Radius.circular(32),
-            );
-      final side = BorderSide(
-        color: m.border.withValues(alpha: 0.35),
-        width: 0.5,
-      );
-      final background = isFloating
-          ? m.surfaceRaised.withValues(alpha: 0.97)
-          : m.background.withValues(alpha: 0.94);
-      final bottomGap = isPhone && floating && !reservesBottomInset
-          ? _floatingBottomGap
-          : 0.0;
-      final horizontalGap = isPhone && isFloating
-          ? _floatingHorizontalGap
-          : 0.0;
+  final withGlassStyle = McGlassTheme.capture(context);
 
-      Widget sheetContent = builder(sheetContext);
-      if (scrollable) {
-        sheetContent = SingleChildScrollView(
-          padding: contentPadding ?? EdgeInsets.zero,
-          child: sheetContent,
-        );
-      } else if (contentPadding != null) {
-        sheetContent = Padding(padding: contentPadding, child: sheetContent);
-      }
+  Widget buildSheet(BuildContext sheetContext) {
+    final isLiquid = McGlassTheme.isLiquid(sheetContext);
+    final m = sheetContext.mc;
+    final isPhone = McResponsive.isPhone(sheetContext);
+    final maxWidth = McResponsive.sheetMaxWidth(sheetContext);
+    final hasDetents = isPhone && snapHeights.isNotEmpty;
+    final reservesBottomInset = isPhone && bottomInset > 0;
+    final safeArea = MediaQuery.paddingOf(sheetContext);
+    final movableSafePadding = hasDetents
+        ? EdgeInsets.only(
+            left: safeArea.left,
+            right: safeArea.right,
+            bottom: reservesBottomInset ? 0 : safeArea.bottom,
+          )
+        : EdgeInsets.zero;
+    // Tablets / desktop always use the dialog look. On phones the sheet
+    // floats unless the caller opts out — or it has to clear a tab bar.
+    final isFloating = !isPhone || floating || bottomInset > 0;
+    final radius = isLiquid
+        ? _liquidRadius
+        : isFloating
+        ? McRadii.xl
+        : McRadii.sheetTop;
+    final borderRadius = isFloating
+        ? BorderRadius.circular(radius)
+        : BorderRadius.vertical(
+            top: Radius.circular(radius),
+            bottom: Radius.circular(32),
+          );
+    final side = BorderSide(
+      color: m.border.withValues(alpha: 0.35),
+      width: 0.5,
+    );
+    final background = isFloating
+        ? m.surfaceRaised.withValues(alpha: 0.97)
+        : m.background.withValues(alpha: 0.94);
+    final bottomGap = isPhone && floating && !reservesBottomInset
+        ? _floatingBottomGap
+        : 0.0;
+    final horizontalGap = isPhone && isFloating ? _floatingHorizontalGap : 0.0;
 
-      // Modal routes are not descendants of a Material/Scaffold, so reset the
-      // fallback text style to avoid Flutter's yellow debug underline.
-      final themedContent = DefaultTextStyle(
-        style: TextStyle(
-          color: m.foreground,
-          fontSize: 16,
-          decoration: TextDecoration.none,
-        ),
+    Widget sheetContent = builder(sheetContext);
+    if (scrollable) {
+      sheetContent = SingleChildScrollView(
+        padding: contentPadding ?? EdgeInsets.zero,
         child: sheetContent,
       );
+    } else if (contentPadding != null) {
+      sheetContent = Padding(padding: contentPadding, child: sheetContent);
+    }
 
-      final surface = _SheetSurface(
-        // Only the phone sheet is draggable; a centered tablet dialog is not.
-        showGrabber: showHandle && isPhone,
-        allowFullSurfaceDrag: showHandle && isPhone && !scrollable,
-        detents: isPhone ? snapHeights : const [],
-        initialDetentIndex: isPhone ? initialDetentIndex : 0,
-        maxHeight: maxHeight,
-        floatingPadding: EdgeInsets.fromLTRB(
-          horizontalGap,
-          0,
-          horizontalGap,
-          bottomGap,
-        ),
-        movableSafePadding: movableSafePadding,
-        showCloseButton: showCloseButton,
-        onClose: onClose ?? () => Navigator.of(sheetContext).pop(),
-        closeButtonSemanticLabel: closeButtonSemanticLabel,
-        borderRadius: borderRadius,
-        side: side,
-        background: background,
-        grabberColor: m.borderStrong.withValues(alpha: 0.8),
-        shadows: isFloating ? _floatingShadows(m) : const <BoxShadow>[],
-        child: themedContent,
-      );
+    // Modal routes are not descendants of a Material/Scaffold, so reset the
+    // fallback text style to avoid Flutter's yellow debug underline.
+    final themedContent = DefaultTextStyle(
+      style: TextStyle(
+        color: m.foreground,
+        fontSize: 16,
+        decoration: TextDecoration.none,
+      ),
+      child: sheetContent,
+    );
 
-      return Align(
-        alignment: isPhone ? Alignment.bottomCenter : Alignment.center,
-        child: SafeArea(
-          top: false,
-          left: !hasDetents,
-          right: !hasDetents,
-          bottom: !hasDetents || reservesBottomInset,
-          child: Padding(
-            padding: isPhone
-                ? EdgeInsets.only(
-                    top: 40,
-                    bottom: reservesBottomInset ? bottomInset : 0,
-                  )
-                : const EdgeInsets.symmetric(horizontal: 20),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
+    final surface = _SheetSurface(
+      // Only the phone sheet is draggable; a centered tablet dialog is not.
+      showGrabber: showHandle && isPhone,
+      allowFullSurfaceDrag: showHandle && isPhone && !scrollable,
+      detents: isPhone ? snapHeights : const [],
+      initialDetentIndex: isPhone ? initialDetentIndex : 0,
+      maxHeight: maxHeight,
+      floatingPadding: EdgeInsets.fromLTRB(
+        horizontalGap,
+        0,
+        horizontalGap,
+        bottomGap,
+      ),
+      movableSafePadding: movableSafePadding,
+      showCloseButton: showCloseButton,
+      onClose: onClose ?? () => Navigator.of(sheetContext).pop(),
+      closeButtonSemanticLabel: closeButtonSemanticLabel,
+      borderRadius: borderRadius,
+      side: side,
+      background: background,
+      grabberColor: m.borderStrong.withValues(alpha: 0.8),
+      shadows: isFloating ? _floatingShadows(m) : const <BoxShadow>[],
+      child: themedContent,
+    );
+
+    return Align(
+      alignment: isPhone ? Alignment.bottomCenter : Alignment.center,
+      child: SafeArea(
+        top: false,
+        left: !hasDetents,
+        right: !hasDetents,
+        bottom: !hasDetents || reservesBottomInset,
+        child: Padding(
+          padding: isPhone
+              ? EdgeInsets.only(
+                  top: 40,
+                  bottom: reservesBottomInset ? bottomInset : 0,
+                )
+              : const EdgeInsets.symmetric(horizontal: 20),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: McJellyPop(
+              from: 0.92,
+              alignment: isPhone ? Alignment.bottomCenter : Alignment.center,
               child: surface,
             ),
           ),
         ),
-      );
-    },
+      ),
+    );
+  }
+
+  return showCupertinoModalPopup<T>(
+    context: context,
+    builder: (_) => withGlassStyle(Builder(builder: buildSheet)),
   );
 }
+
+/// Corner radius of a Liquid Glass sheet.
+const double _liquidRadius = 34;
 
 /// Horizontal gap between a floating phone sheet and the screen edge.
 const double _floatingHorizontalGap = 8;
@@ -495,9 +510,12 @@ class _SheetSurfaceState extends State<_SheetSurface>
       dockProgress,
     )!;
     final innerPadding = widget.movableSafePadding * dockProgress;
+    final isLiquid = McGlassTheme.isLiquid(context);
     final borderRadius = BorderRadius.lerp(
       widget.borderRadius,
-      const BorderRadius.vertical(top: Radius.circular(McRadii.sheetTop)),
+      BorderRadius.vertical(
+        top: Radius.circular(isLiquid ? _liquidRadius : McRadii.sheetTop),
+      ),
       dockProgress,
     )!;
     final upwardStretch = math.max(0.0, _extent.value - _maxExtent);
@@ -549,24 +567,25 @@ class _SheetSurfaceState extends State<_SheetSurface>
       );
     }
 
-    final clipped = McSmoothCorners.clip(
-      borderRadius: borderRadius,
+    final topRadius = borderRadius.topLeft.x;
+    final bottomRadius = borderRadius.bottomLeft.x;
+    final clipped = McGlass(
+      radius: topRadius,
+      bottomRadius: bottomRadius == topRadius ? null : bottomRadius,
       side: widget.side,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: ColoredBox(
-          color: widget.background,
-          child: Padding(
-            padding: innerPadding,
-            child: widget.allowFullSurfaceDrag
-                ? _wrapVerticalDrag(availableHeight, content)
-                : content,
-          ),
-        ),
+      blurSigma: 22,
+      color: widget.background,
+      density: McGlassDensity.sheet,
+      child: Padding(
+        padding: innerPadding,
+        child: widget.allowFullSurfaceDrag
+            ? _wrapVerticalDrag(availableHeight, content)
+            : content,
       ),
     );
 
-    final surface = widget.shadows.isEmpty
+    // Liquid Glass draws its own shadow outside the sheet.
+    final surface = widget.shadows.isEmpty || isLiquid
         ? clipped
         : DecoratedBox(
             decoration: BoxDecoration(
@@ -634,36 +653,45 @@ class _SheetCloseButtonState extends State<_SheetCloseButton> {
   Widget build(BuildContext context) {
     final m = context.mc;
 
+    final jelly = McJelly.isActive(context);
+    final onGlass = McGlass.isInside(context);
+
     return Semantics(
       button: true,
       label: widget.semanticLabel,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => _setPressed(true),
-          onTapUp: (_) => _setPressed(false),
-          onTapCancel: () => _setPressed(false),
-          onTap: widget.onPressed,
-          child: AnimatedScale(
-            scale: _pressed ? 0.94 : 1,
-            duration: McMotion.reduceMotionOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 75),
-            curve: McMotion.curveE,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 110),
-              curve: McMotion.curveM,
-              width: _size,
-              height: _size,
-              decoration: ShapeDecoration(
-                color: _pressed ? m.borderStrong : m.surfaceSunken,
-                shape: const CircleBorder(),
-              ),
-              child: Icon(
-                CupertinoIcons.xmark,
-                size: 16,
-                color: m.secondaryLabel,
+      child: McJellyPress(
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => _setPressed(true),
+            onTapUp: (_) => _setPressed(false),
+            onTapCancel: () => _setPressed(false),
+            onTap: widget.onPressed,
+            child: AnimatedScale(
+              scale: _pressed && !jelly ? 0.94 : 1,
+              duration: McMotion.reduceMotionOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 75),
+              curve: McMotion.curveE,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 110),
+                curve: McMotion.curveM,
+                width: _size,
+                height: _size,
+                decoration: ShapeDecoration(
+                  color: onGlass
+                      ? McGlass.controlFillOf(context, pressed: _pressed)
+                      : _pressed
+                      ? m.borderStrong
+                      : m.surfaceSunken,
+                  shape: const CircleBorder(),
+                ),
+                child: Icon(
+                  CupertinoIcons.xmark,
+                  size: 16,
+                  color: onGlass ? m.foreground : m.secondaryLabel,
+                ),
               ),
             ),
           ),

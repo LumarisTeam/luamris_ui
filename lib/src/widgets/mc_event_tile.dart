@@ -36,7 +36,7 @@ class McEventTile extends StatelessWidget {
     this.accentBarWidth = 5.0,
     this.borderRadius = BorderRadius.zero,
     this.contentPadding = const EdgeInsets.symmetric(
-      horizontal: McSpacing.lg,
+      horizontal: McSpacing.md,
       vertical: McSpacing.sm,
     ),
   });

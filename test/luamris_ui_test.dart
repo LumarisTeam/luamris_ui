@@ -61,8 +61,38 @@ void main() {
       expect(McColors.dark.groupedBackground.toARGB32(), 0xFF000000);
       expect(McColors.light.indigo.toARGB32(), 0xFF5856D6);
       expect(McColors.dark.pink.toARGB32(), 0xFFFF375F);
-      expect(McColors.light.selectionFill.toARGB32(), 0x1F787880);
+      expect(McColors.light.selectionFill.toARGB32(), 0x1F787878);
       expect(McColors.dark.shadowColor.toARGB32(), 0x00000000);
+    });
+
+    test('surfaces, fills and borders carry no hue', () {
+      for (final colors in [McColors.light, McColors.dark]) {
+        final surfaces = {
+          'background': colors.background,
+          'groupedBackground': colors.groupedBackground,
+          'card': colors.card,
+          'cardOverlay': colors.cardOverlay,
+          'secondary': colors.secondary,
+          'muted': colors.muted,
+          'surfaceRaised': colors.surfaceRaised,
+          'surfaceMuted': colors.surfaceMuted,
+          'surfaceSunken': colors.surfaceSunken,
+          'separator': colors.separator,
+          'border': colors.border,
+          'borderStrong': colors.borderStrong,
+          'input': colors.input,
+          'selectionFill': colors.selectionFill,
+          'skeletonBase': colors.skeletonBase,
+          'skeletonHighlight': colors.skeletonHighlight,
+        };
+        surfaces.forEach((name, color) {
+          expect(
+            color.r == color.g && color.g == color.b,
+            isTrue,
+            reason: '${colors.brightness.name}.$name is tinted: $color',
+          );
+        });
+      }
     });
 
     test('copyWith returns new instance with updated field', () {

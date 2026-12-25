@@ -95,8 +95,7 @@ class _FieldsDemoState extends State<FieldsDemo> {
                   child: CupertinoSwitch(
                     value: _notificationsEnabled,
                     activeTrackColor: m.primary,
-                    onChanged: (v) =>
-                        setState(() => _notificationsEnabled = v),
+                    onChanged: (v) => setState(() => _notificationsEnabled = v),
                   ),
                 ),
               ],

@@ -8,6 +8,7 @@ import '../theme/mc_context.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
 import '../theme/mc_spacing.dart';
+import 'mc_section_rows.dart';
 
 /// A list-tile row with optional leading, title, subtitle, trailing, and tap
 /// handling.
@@ -16,7 +17,9 @@ import '../theme/mc_spacing.dart';
 /// built-in chevron, long-press, custom corner radius, and custom text
 /// styles. Interactive rows highlight immediately on press and fade out cleanly
 /// on release (Cupertino-style, without a Material ink ripple).
-/// Place rows inside [McCard.grouped] to build inset-grouped lists.
+/// Place rows inside a `McSection` to build inset-grouped lists. Rows there use
+/// the 17pt title and taller padding of iOS 26 lists, 20pt icons, and grey 17pt
+/// text for a value in [trailing].
 class McListTile extends StatelessWidget {
   const McListTile({
     super.key,
@@ -27,7 +30,7 @@ class McListTile extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.contentPadding,
-    this.borderRadius = McRadii.cardBorder,
+    this.borderRadius,
     this.enabled = true,
     this.selected = false,
     this.showChevron = false,
@@ -49,8 +52,9 @@ class McListTile extends StatelessWidget {
   /// (the smaller vertical value is used when a subtitle is present).
   final EdgeInsetsGeometry? contentPadding;
 
-  /// Corner radius of the row. Defaults to [McRadii.cardBorder] (18).
-  final BorderRadiusGeometry borderRadius;
+  /// Corner radius of the row. Defaults to square inside a section, whose card
+  /// clips the row, and to [McRadii.cardBorder] (18) elsewhere.
+  final BorderRadiusGeometry? borderRadius;
 
   final bool enabled;
   final bool selected;
@@ -70,6 +74,10 @@ class McListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = context.mc;
+    final inSection = McSectionScope.contains(context);
+    final borderRadius =
+        this.borderRadius ??
+        (inSection ? BorderRadius.zero : McRadii.cardBorder);
     // ignore: deprecated_member_use_from_same_package
     final legacyPadding = padding;
     // ignore: deprecated_member_use_from_same_package
@@ -80,11 +88,11 @@ class McListTile extends StatelessWidget {
         legacyPadding ??
         EdgeInsets.symmetric(
           horizontal: 16,
-          vertical: subtitle == null ? 14 : 10,
+          vertical: inSection || subtitle == null ? 14 : 10,
         );
 
     final effectiveTitleStyle = TextStyle(
-      fontSize: 16,
+      fontSize: inSection ? 17 : 16,
       color: enabled ? m.foreground : m.tertiaryLabel,
     ).merge(titleTextStyle ?? legacyTitleStyle);
 
@@ -120,15 +128,20 @@ class McListTile extends StatelessWidget {
         padding: effectivePadding,
         child: Row(
           children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            if (leading != null) ...[
+              inSection ? _sectionDefaults(m, leading!) : leading!,
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  DefaultTextStyle.merge(
-                    style: effectiveTitleStyle,
-                    child: title,
+                  McSeparatorAnchor(
+                    child: DefaultTextStyle.merge(
+                      style: effectiveTitleStyle,
+                      child: title,
+                    ),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
@@ -142,7 +155,15 @@ class McListTile extends StatelessWidget {
             ),
             if (effectiveTrailing != null) ...[
               const SizedBox(width: 12),
-              effectiveTrailing,
+              // A long value wraps instead of squeezing out the title.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.widthOf(context) * 0.5,
+                ),
+                child: inSection
+                    ? _sectionDefaults(m, effectiveTrailing)
+                    : effectiveTrailing,
+              ),
             ],
           ],
         ),
@@ -171,6 +192,19 @@ class McListTile extends StatelessWidget {
       child: content,
     );
   }
+
+  /// Look of icons and plain text at either end of a row, unless they set
+  /// their own.
+  Widget _sectionDefaults(McTheme m, Widget child) => IconTheme.merge(
+    data: const IconThemeData(size: 20),
+    child: DefaultTextStyle.merge(
+      style: TextStyle(
+        fontSize: 17,
+        color: enabled ? m.secondaryLabel : m.tertiaryLabel,
+      ),
+      child: child,
+    ),
+  );
 }
 
 class _McListTilePressable extends StatefulWidget {

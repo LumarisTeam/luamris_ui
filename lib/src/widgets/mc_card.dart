@@ -1,14 +1,10 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/mc_animated_button.dart';
 import '../theme/mc_context.dart';
-import '../theme/mc_radii.dart';
+import '../theme/mc_glass.dart';
 import '../theme/mc_smooth_corners.dart';
-import '../theme/mc_spacing.dart';
-import 'mc_event_tile.dart';
-import 'mc_list_tile.dart';
+import 'mc_section_rows.dart';
 
 // =============================================================================
 // McCard — unified card with named constructors per variant
@@ -77,13 +73,11 @@ class McCard extends StatelessWidget {
   }) : padding = EdgeInsets.zero,
        _variant = _McCardVariant.grouped;
 
-  /// Convenience grouped card that lays out [children] vertically with HIG
-  /// 0.5pt hairline dividers aligned to each row's text start.
+  /// Grouped card with a separator between [children]: a `McSection` without a
+  /// header or footer.
   ///
-  /// When [dividerIndent] is omitted, [McListTile] rows with a `leading`
-  /// widget automatically indent by [McSpacing.listDividerIndentWithLeading]
-  /// (56pt), and rows without a leading widget indent by
-  /// [McSpacing.listDividerIndent] (16pt).
+  /// Each separator starts at the text of the row above it, unless
+  /// [dividerIndent] is given.
   factory McCard.groupedList({
     Key? key,
     required List<Widget> children,
@@ -95,17 +89,15 @@ class McCard extends StatelessWidget {
       key: key,
       margin: margin,
       radius: radius,
-      child: _McGroupedListBody(
-        dividerIndent: dividerIndent,
-        children: children,
-      ),
+      child: McSectionRows(dividerIndent: dividerIndent, children: children),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final m = context.mc;
-    final r = radius ?? McRadii.card;
+    // iOS 26 grouped surfaces are rounder than before.
+    final r = radius ?? McGlassTheme.cardRadiusOf(context);
     final borderRadius = BorderRadius.circular(r);
     final p = padding ?? const EdgeInsets.all(18);
 
@@ -121,16 +113,10 @@ class McCard extends StatelessWidget {
           color: m.border.withValues(alpha: 0.3),
           width: 0.5,
         );
-        card = McSmoothCorners.clip(
-          borderRadius: borderRadius,
+        card = McGlass(
+          radius: r,
           side: side,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: ColoredBox(
-              color: m.card.withValues(alpha: 0.7),
-              child: Padding(padding: p, child: child),
-            ),
-          ),
+          child: Padding(padding: p, child: child),
         );
       case _McCardVariant.elevated:
         card = DecoratedBox(
@@ -180,7 +166,12 @@ class McCard extends StatelessWidget {
         : McAnimatedButton(
             onTap: onPressed,
             scaleOnPress: 0.985,
-            opacityOnPress: 0.92,
+            // Liquid Glass loses its blur under partial opacity.
+            opacityOnPress:
+                _variant == _McCardVariant.glass &&
+                    McGlassTheme.isLiquid(context)
+                ? 1
+                : 0.92,
             child: DefaultTextStyle.merge(
               style: TextStyle(color: m.cardForeground),
               child: sized,
@@ -188,49 +179,5 @@ class McCard extends StatelessWidget {
           );
 
     return margin == null ? result : Padding(padding: margin!, child: result);
-  }
-}
-
-class _McGroupedListBody extends StatelessWidget {
-  const _McGroupedListBody({required this.children, this.dividerIndent});
-
-  final List<Widget> children;
-  final double? dividerIndent;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = context.mc;
-    final rows = <Widget>[];
-    for (var i = 0; i < children.length; i++) {
-      final item = children[i];
-      rows.add(item);
-      if (i < children.length - 1) {
-        final next = children[i + 1];
-        final isEventTile = item is McEventTile || next is McEventTile;
-        final hasLeading =
-            (item is McListTile && item.leading != null) ||
-            (next is McListTile && next.leading != null);
-        final indent =
-            dividerIndent ??
-            (isEventTile
-                ? 37.0
-                : hasLeading
-                ? McSpacing.listDividerIndentWithLeading
-                : McSpacing.listDividerIndent);
-        rows.add(
-          Divider(
-            height: 0.5,
-            thickness: 0.5,
-            indent: indent,
-            color: m.separator.withValues(alpha: 0.2),
-          ),
-        );
-      }
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: rows,
-    );
   }
 }

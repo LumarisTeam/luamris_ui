@@ -8,22 +8,36 @@ export 'src/theme/mc_text_styles.dart';
 export 'src/theme/mc_decorations.dart';
 export 'src/theme/mc_context.dart';
 export 'src/theme/mc_theme.dart';
+export 'src/theme/mc_glass.dart';
+export 'src/theme/mc_scroll_edge.dart';
 
 // Widgets
+export 'src/widgets/mc_action_sheet.dart';
 export 'src/widgets/mc_app_bar.dart';
+export 'src/widgets/mc_frosted_bar.dart';
+export 'src/widgets/mc_page_header.dart';
 export 'src/widgets/mc_page_scaffold.dart';
+export 'src/widgets/mc_platform_view_scope.dart';
+export 'src/widgets/mc_tab_bar.dart';
 export 'src/widgets/mc_button.dart';
 export 'src/widgets/mc_card.dart';
+export 'src/widgets/mc_checkbox.dart';
 export 'src/widgets/mc_context_menu.dart';
 export 'src/widgets/mc_event_tile.dart';
+export 'src/widgets/mc_glass_action_group.dart';
 export 'src/widgets/mc_list_tile.dart';
 export 'src/widgets/mc_swipe_action.dart';
 export 'src/widgets/mc_menu.dart';
 export 'src/widgets/mc_popover_menu.dart';
 export 'src/widgets/mc_badge.dart';
+export 'src/widgets/mc_search_field.dart';
+export 'src/widgets/mc_section.dart';
+export 'src/widgets/mc_section_rows.dart' show McSeparatorAnchor;
 export 'src/widgets/mc_segmented_control.dart';
 export 'src/widgets/mc_sheet.dart';
+export 'src/widgets/mc_slider.dart';
 export 'src/widgets/mc_stat_chip.dart';
+export 'src/widgets/mc_switch.dart';
 export 'src/widgets/mc_empty.dart';
 export 'src/widgets/mc_avatar.dart';
 export 'src/widgets/mc_bottom_sheet.dart';
@@ -35,6 +49,7 @@ export 'src/widgets/mc_code_field.dart';
 
 // Motion
 export 'src/motion/mc_haptics.dart';
+export 'src/motion/mc_jelly.dart';
 export 'src/motion/mc_motion.dart';
 export 'src/motion/mc_motion_entrance.dart';
 export 'src/motion/mc_animated_button.dart';
@@ -45,6 +60,7 @@ export 'src/motion/mc_skeleton.dart';
 
 // Navigation
 export 'src/navigation/mc_adaptive_shell.dart';
+export 'src/navigation/mc_bottom_bar.dart';
 export 'src/navigation/mc_page_route.dart';
 export 'src/navigation/mc_sidebar.dart';
 export 'src/navigation/mc_sidebar_shell.dart';

@@ -23,8 +23,7 @@ class _BadgesDemoState extends State<BadgesDemo> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('McBadge 徽章标签', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('McBadge 徽章标签')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,8 +83,7 @@ class _BadgesDemoState extends State<BadgesDemo> {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('McStatChip 统计芯片（数字滚动）', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('McStatChip 统计芯片（数字滚动）')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,8 +145,4 @@ class _BadgesDemoState extends State<BadgesDemo> {
       ),
     );
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

@@ -1,10 +1,11 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../motion/mc_jelly.dart';
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
+import '../theme/mc_glass.dart';
 import 'mc_dialog.dart';
 
 /// Toast and dialog feedback utilities.
@@ -102,19 +103,23 @@ abstract final class McFeedback {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
+    final withGlassStyle = McGlassTheme.capture(context);
+
     final done = Completer<void>();
     late final OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (context) => _McFeedbackToast(
-        onDismissed: () {
-          if (entry.mounted) entry.remove();
-          if (!done.isCompleted) done.complete();
-        },
-        message: message,
-        title: hasTitle ? title.trim() : null,
-        icon: icon,
-        tint: tint,
-        bottomOffset: bottomInset + bottomPadding + 28,
+      builder: (_) => withGlassStyle(
+        _McFeedbackToast(
+          onDismissed: () {
+            if (entry.mounted) entry.remove();
+            if (!done.isCompleted) done.complete();
+          },
+          message: message,
+          title: hasTitle ? title.trim() : null,
+          icon: icon,
+          tint: tint,
+          bottomOffset: bottomInset + bottomPadding + 28,
+        ),
       ),
     );
 
@@ -206,7 +211,7 @@ class _McFeedbackToastState extends State<_McFeedbackToast>
       left: 20,
       right: 20,
       bottom: widget.bottomOffset,
-      child: FadeTransition(
+      child: McGlassFadeTransition(
         opacity: animation,
         child: AnimatedBuilder(
           animation: animation,
@@ -218,60 +223,58 @@ class _McFeedbackToastState extends State<_McFeedbackToast>
             child: SafeArea(
               top: false,
               child: Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(m.radiusLg),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xE61C1C1E),
-                        borderRadius: BorderRadius.circular(m.radiusLg),
-                        border: Border.all(color: const Color(0x1AFFFFFF)),
+                child: McJellyPop(
+                  from: 0.8,
+                  child: McGlass(
+                    radius: m.radiusLg,
+                    smoothCorners: false,
+                    // Toasts are dark in both themes.
+                    brightness: Brightness.dark,
+                    color: const Color(0xE61C1C1C),
+                    side: const BorderSide(color: Color(0x1AFFFFFF)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(icon, color: tint, size: 20),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (title != null) ...[
-                                    Text(
-                                      title!,
-                                      style: const TextStyle(
-                                        color: Color(0xFFFFFFFF),
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        height: 1.25,
-                                        decoration: TextDecoration.none,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                  ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(icon, color: tint, size: 20),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (title != null) ...[
                                   Text(
-                                    message,
+                                    title!,
                                     style: const TextStyle(
                                       color: Color(0xFFFFFFFF),
                                       fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.35,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.25,
                                       decoration: TextDecoration.none,
                                     ),
                                   ),
+                                  const SizedBox(height: 2),
                                 ],
-                              ),
+                                Text(
+                                  message,
+                                  style: const TextStyle(
+                                    color: Color(0xFFFFFFFF),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.35,
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

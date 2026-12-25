@@ -14,8 +14,7 @@ class AvatarsDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('网络图片', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('网络图片')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,8 +53,7 @@ class AvatarsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('不同头像风格', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('不同头像风格')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,8 +95,7 @@ class AvatarsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('首字母回退', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('首字母回退')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,8 +116,7 @@ class AvatarsDemo extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          _sectionTitle('不同尺寸与形状', m),
-          const SizedBox(height: 10),
+          const McSectionHeader(title: Text('不同尺寸与形状')),
           McCard.elevated(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,8 +143,4 @@ class AvatarsDemo extends StatelessWidget {
       ),
     );
   }
-}
-
-Widget _sectionTitle(String text, McTheme m) {
-  return Text(text, style: m.textSection);
 }

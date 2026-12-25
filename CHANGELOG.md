@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.6.0
+
+iOS 26 及以上默认使用液态玻璃，其他设备保持毛玻璃或 Cupertino 外观。要全部保留毛玻璃，用 `McGlassTheme(style: McGlassStyle.frosted)` 包住应用。
+
+### Added
+
+- `McBottomBar`：手机端底栏，液态玻璃下是悬浮胶囊，否则是贴底的全宽毛玻璃栏；长标签自动缩小。
+- `McGlass` / `McGlassTheme`：统一的玻璃表面与样式开关。
+- `McJellyPress` / `McJellyPop` / `McJellyTransform`：果冻动效，按下胀开、跟手拉伸、松手回弹，出现时过冲后落位。开启「减弱动态效果」后停用。
+- `McActionSheet` / `McActionSheetAction`：参数与 `CupertinoActionSheet` 相同的玻璃操作表。
+- `McSwitch`、`McSlider`、`McCheckbox`、`McSearchField`、`McGlassActionGroup`（顶栏按钮胶囊）、`McScrollEdge`（顶部渐进模糊，内容滚到页头下方才出现）。
+- `McSection` / `McSectionHeader` / `McSectionAction`：与 SwiftUI `Section` 外观一致的分组列表，分隔线自动从上一行的文字开始；自定义行用 `McSeparatorAnchor` 标出文字位置，很长的列表用 `McSliverSection` 懒加载。
+- `McPopoverMenu.liftChild`：打开菜单时浮起触发控件并虚化页面；`McPopoverMenuItem.isDefault` 加粗标签；`enableHapticFeedback` 关闭触觉反馈。
+- `McPageScaffold.builder`：给自带滚动容器的页面用；`McPageScaffold` 新增 `titleWidget`、`onBackPressed`、`actions`、`bottom`、`bottomNavigationBar` 和 `keyboardDismissBehavior`。
+- `McPageHeader`、`McTabBar`、`McFrostedBar`、`McStatusBarBlur` 和 `McPlatformViewScope`。
+- `McAppBar.leading`：替换返回键。
+- `McButton` 新增 `icon`、`loading` 和 `expand` 参数。
+- `McGlassTheme.cardRadiusOf` 和 `McRadii.liquidCard`：手绘卡片可与 `McCard` 保持相同圆角。
+
+### Changed
+
+- `McPopoverMenu`、对话框、toast、`showMcBottomSheet`、桌面与平板端的 `showMcSheet`、`McSegmentedControl`、`McAppBar` 和 `McCard.glass` 支持液态玻璃。
+- `McButton` 在液态玻璃下改为胶囊形，禁用时显示中性底色；`McCard` 默认圆角改为 26。
+- `McButton`、`McAnimatedButton` 在液态玻璃下按压时胀开回弹；玻璃表面上的次要按钮和输入框改用半透明填充，边界更清楚。
+- `McColors` 的表面、填充、边框、分割线和骨架屏颜色改为同亮度的中性灰（如 `#F2F2F7` → `#F2F2F2`、`#1C1C1E` → `#1C1C1C`），界面不再泛蓝；文字色和强调色不变。
+- `McCard.groupedList` 和 `McFormSection` 改用 `McSection` 的样式：标题 17pt 半粗，分隔线对齐文字且右侧留边；分隔线直接绘制，不再是 `Divider` 组件。
+- 分组内的 `McListTile` 默认直角、标题 17pt、上下内边距 14；`borderRadius` 改为可空。`McEventTile` 左右内边距从 20 改为 16。
+- `McPageScaffold` 改用 `McAppBar`：液态玻璃下按钮悬浮在玻璃胶囊里，大标题滚走后淡入顶栏；放进 `MaterialApp` 时文字不再变成红色大字。`previousPageTitle`、`alwaysShowMiddle`、`transitionBetweenRoutes` 和 `automaticBackgroundVisibility` 不再起作用，已标记弃用。
+- `McBottomBar` 的选中色跟随 `McColors.primary`，此前固定为蓝色；毛玻璃样式的 `McSlider` 现在能在卡片上看清未填充的轨道。
+- `McListTile` 的 `trailing` 最多占屏幕宽度的一半，过长的文字会换行。
+- 示例应用改为「组件 / 样式 / 综合」三个标签。
+- `McAppBar` 默认带毛玻璃背景，设 `translucent: false` 或 `backgroundColor` 可去掉；新增 `isMainPage` 和 `showBottomBorder`，`centerTitle` 改为可空。传入 `onBackPressed` 时根页面也会显示返回键，用 `showBackButton: false` 隐藏。
+- `McPopoverMenu` 在液态玻璃下，手指上下滑动时高亮块在行间滑动并拉伸回弹，面板随手指倾斜。
+- `McContextMenu` 在液态玻璃下改用玻璃菜单：长按后不松手即可滑到选项上选中，背景遮罩为中性色。
+- `McMotion.reduceMotionOf` 现在也识别 iOS 的「减弱动态效果」，此前只识别 Android。
+- 新增依赖 `liquid_glass_widgets` 1.33.0（锁定精确版本），它的着色器会打进所有平台的安装包。
+
+### Fixed
+
+- `McAppBar`：根页面上弹出对话框时不再冒出返回键；`preferredSize` 现在包含 `bottom` 的高度。
+
 ## 0.5.7
 
 ### Added

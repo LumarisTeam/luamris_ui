@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart' show Tooltip;
 
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
+import '../theme/mc_glass.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
 import '../theme/mc_spacing.dart';
 import '../theme/mc_text_styles.dart';
 import 'mc_form_section.dart';
+import 'mc_section_rows.dart';
 
 // =============================================================================
 // McField — Apple HIG / CupertinoUI text & password form field
@@ -219,7 +221,10 @@ class _McFieldState extends State<McField> {
     final effectiveLabelWidth = widget.labelWidth ?? section?.labelWidth;
     final effectiveClearButtonMode =
         widget.clearButtonMode ??
-        (widget.maxLines == 1 && !isPassword && widget.enabled && !widget.readOnly
+        (widget.maxLines == 1 &&
+                !isPassword &&
+                widget.enabled &&
+                !widget.readOnly
             ? OverlayVisibilityMode.editing
             : OverlayVisibilityMode.never);
 
@@ -250,12 +255,10 @@ class _McFieldState extends State<McField> {
               : Tooltip(message: tooltipMessage, child: button);
         }
 
-        final textStyle = McTextStyles.callout(context).copyWith(
-          color: widget.enabled ? m.foreground : m.tertiaryLabel,
-        );
-        final placeholderStyle = McTextStyles.callout(context).copyWith(
-          color: m.tertiaryLabel,
-        );
+        final textStyle = McTextStyles.callout(context)
+            .copyWith(color: widget.enabled ? m.foreground : m.tertiaryLabel);
+        final placeholderStyle = McTextStyles.callout(context)
+            .copyWith(color: m.tertiaryLabel);
 
         final iconColor = field.hasError
             ? m.destructive
@@ -272,8 +275,9 @@ class _McFieldState extends State<McField> {
             m: m,
             reduced: reduced,
             isPassword: isPassword,
-            textStyle: textStyle,
-            placeholderStyle: placeholderStyle,
+            // Same size as list rows in a section.
+            textStyle: textStyle.copyWith(fontSize: 17),
+            placeholderStyle: placeholderStyle.copyWith(fontSize: 17),
             iconColor: iconColor,
             suffixWidget: suffixWidget,
             clearButtonMode: effectiveClearButtonMode,
@@ -316,6 +320,7 @@ class _McFieldState extends State<McField> {
     Widget? leadingWidget;
     if (hasLeading) {
       final labelStyle = McTextStyles.callout(context).copyWith(
+        fontSize: 17,
         color: widget.enabled ? m.foreground : m.tertiaryLabel,
       );
 
@@ -327,10 +332,12 @@ class _McFieldState extends State<McField> {
             _buildAnimatedPrefixIcon(iconColor, reduced),
             const SizedBox(width: McSpacing.xs),
             Flexible(
-              child: Text(
-                widget.label!,
-                style: labelStyle,
-                overflow: TextOverflow.ellipsis,
+              child: McSeparatorAnchor(
+                child: Text(
+                  widget.label!,
+                  style: labelStyle,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ],
@@ -413,7 +420,11 @@ class _McFieldState extends State<McField> {
                   leadingWidget,
                   const SizedBox(width: McSpacing.sm),
                 ],
-                Expanded(child: textField),
+                Expanded(
+                  child: widget.label == null
+                      ? McSeparatorAnchor(child: textField)
+                      : textField,
+                ),
               ],
             ),
             if (!field.hasError && widget.helper != null)
@@ -469,20 +480,19 @@ class _McFieldState extends State<McField> {
             padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
             child: Text(
               widget.label!,
-              style: McTextStyles.footnote(context).copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+              style: McTextStyles.footnote(context)
+                  .copyWith(fontWeight: FontWeight.w500),
             ),
           ),
         TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: borderColor),
-          duration: reduced
-              ? Duration.zero
-              : const Duration(milliseconds: 130),
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 130),
           curve: McMotion.curveM,
           builder: (context, color, child) => DecoratedBox(
             decoration: ShapeDecoration(
-              color: m.input,
+              color: McGlass.isInside(context)
+                  ? McGlass.controlFillOf(context)
+                  : m.input,
               shape: McSmoothCorners.shape(
                 BorderRadius.circular(McRadii.navigation),
                 side: BorderSide(
@@ -494,9 +504,7 @@ class _McFieldState extends State<McField> {
             child: child,
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: 52,
-            ),
+            constraints: const BoxConstraints(minHeight: 52),
             child: Center(
               heightFactor: 1.0,
               child: CupertinoTextField(
@@ -551,10 +559,7 @@ class _McFieldState extends State<McField> {
         if (!field.hasError && widget.helper != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(start: 4, top: 6),
-            child: Text(
-              widget.helper!,
-              style: McTextStyles.footnote(context),
-            ),
+            child: Text(widget.helper!, style: McTextStyles.footnote(context)),
           ),
         _buildErrorReveal(
           context: context,

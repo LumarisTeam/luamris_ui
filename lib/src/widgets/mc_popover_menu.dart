@@ -4,14 +4,24 @@ import 'dart:ui' show ImageFilter;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassSpring, OffsetSpringBuilder, SpringBuilder;
+// Not exported by the package; see mc_jelly.dart.
+// ignore: implementation_imports
+import 'package:liquid_glass_widgets/src/renderer/liquid_glass_renderer.dart'
+    show RawLiquidStretch;
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/mc_haptics.dart';
+import '../motion/mc_jelly.dart';
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
+import '../theme/mc_glass.dart';
 import '../theme/mc_radii.dart';
 import '../theme/mc_smooth_corners.dart';
+import 'mc_menu_highlight.dart';
 
 /// Horizontal alignment of an [McPopoverMenu] relative to its trigger.
 ///
@@ -37,6 +47,7 @@ class McPopoverMenuItem<T> {
     this.icon,
     this.iconColor,
     this.isDestructive = false,
+    this.isDefault = false,
     this.enabled = true,
   });
 
@@ -51,6 +62,9 @@ class McPopoverMenuItem<T> {
 
   /// Paints the label (and default icon color) with the danger color.
   final bool isDestructive;
+
+  /// Emphasizes the label.
+  final bool isDefault;
 
   /// Disabled entries are dimmed and do not fire `onSelected`.
   final bool enabled;
@@ -68,6 +82,8 @@ class McPopoverMenuItem<T> {
 /// * flips / shifts horizontally to stay inside the safe area;
 /// * becomes scrollable when the available vertical space is too short;
 /// * previews rows while dragging and selects on release (drag outside to cancel);
+///   with Liquid Glass the highlight glides between rows and the panel leans
+///   toward the finger;
 /// * supports keyboard navigation and closes on Escape, outside tap or selection.
 ///
 /// ```dart
@@ -106,6 +122,8 @@ class McPopoverMenu<T> extends StatefulWidget {
     this.enabled = true,
     this.openOnTap = true,
     this.openOnLongPress = false,
+    this.liftChild = false,
+    this.enableHapticFeedback = true,
     this.onOpenChanged,
   });
 
@@ -180,6 +198,13 @@ class McPopoverMenu<T> extends StatefulWidget {
   /// onto an enabled row, then release to select it.
   final bool openOnLongPress;
 
+  /// Raises a copy of [child] above the dimmed, blurred page while the menu is
+  /// open, as context menus do. [child] is built twice, so it must not contain
+  /// a [GlobalKey].
+  final bool liftChild;
+
+  final bool enableHapticFeedback;
+
   /// Notifies the trigger when the menu starts opening or closing, e.g. to
   /// rotate a chevron.
   final ValueChanged<bool>? onOpenChanged;
@@ -205,9 +230,26 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
   static const double _enterScale = 0.94;
   static const double _enterShift = 4;
 
+  // Liquid Glass: the panel grows out of its trigger and collapses back into
+  // it, so it starts much smaller and needs longer to leave.
+  static const double _liquidEnterScale = 0.3;
+  static const Duration _liquidEnterDuration = Duration(milliseconds: 200);
+  static const Duration _liquidExitDuration = Duration(milliseconds: 220);
+  static const double _liquidExtraRadius = 6;
+  static const double _maxDragStretch = 24;
+
+  /// How far the panel leans toward a finger at its edge, and how much it
+  /// swells while touched.
+  static const double _dragLean = 9;
+  static const double _pressGrowth = 8;
+
+  /// Growth of the lifted child, in logical pixels of its longest side.
+  static const double _liftGrowth = 12;
+
   final LayerLink _layerLink = LayerLink();
   final GlobalKey _triggerKey = GlobalKey();
   final GlobalKey _panelKey = GlobalKey();
+  final GlobalKey _rowsKey = GlobalKey();
   late final FocusNode _triggerFocus = FocusNode(
     debugLabel: 'Popover trigger',
     onKeyEvent: _onTriggerKey,
@@ -220,27 +262,49 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
 
   OverlayEntry? _entry;
   _McPopoverGeometry? _geometry;
-  ModalRoute<dynamic>? _route;
+
+  /// The route of this menu, followed by those around it.
+  final List<ModalRoute<dynamic>> _routes = [];
   int? _activeIndex;
+
+  /// The row under the finger, in the coordinates of the row column.
+  Rect? _highlight;
   bool _showTriggerFocus = false;
   bool _closing = false;
   bool _instant = false;
+  bool _liquid = false;
+  Widget Function(Widget)? _withGlassStyle;
+  CapturedThemes? _childThemes;
+
+  /// How far the finger pulls the panel along.
+  Offset _dragStretch = Offset.zero;
   int? _selectionPointer;
   Offset? _pointerStart;
   bool _dragging = false;
   bool _scrolling = false;
+
+  bool get _touched => _dragging || _selectionPointer != null;
+
+  void _tick(Future<void> Function() haptic) {
+    if (widget.enableHapticFeedback) haptic();
+  }
 
   void _resetDrag() {
     _selectionPointer = null;
     _pointerStart = null;
     _dragging = false;
     _scrolling = false;
+    _dragStretch = Offset.zero;
+    _highlight = null;
   }
 
   void _updateDrag(Offset position) {
     if (_entry == null || _closing || !widget.enabled) return;
     final panel = _panelKey.currentContext?.findRenderObject() as RenderBox?;
+    _updateDragStretch(panel, position);
     int? active;
+    Rect? highlight;
+    final rows = _rowsKey.currentContext?.findRenderObject();
     if (panel != null &&
         panel.attached &&
         (Offset.zero & panel.size).contains(panel.globalToLocal(position))) {
@@ -252,21 +316,53 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
             row.attached &&
             (Offset.zero & row.size).contains(row.globalToLocal(position))) {
           active = index;
+          if (_liquid) {
+            highlight =
+                row.localToGlobal(Offset.zero, ancestor: rows) & row.size;
+          }
           break;
         }
       }
     }
     if (_activeIndex == active) return;
     _activeIndex = active;
-    if (active != null) McHaptics.selection();
+    _highlight = highlight;
+    // The first touch is silent, as a plain tap has its own haptic.
+    if (active != null && _dragging) _tick(McHaptics.selection);
+    _entry?.markNeedsBuild();
+  }
+
+  void _updateDragStretch(RenderBox? panel, Offset position) {
+    if (!_liquid || _instant || panel == null || !panel.attached) return;
+    if (!_dragging) return;
+    final local = panel.globalToLocal(position);
+    final nearest = Offset(
+      local.dx.clamp(0, panel.size.width),
+      local.dy.clamp(0, panel.size.height),
+    );
+    final outside = local - nearest;
+    final center = panel.size.center(Offset.zero);
+    // Mostly vertical: rows are chosen by sliding up and down.
+    final lean = Offset(
+      (nearest.dx - center.dx) / center.dx * _dragLean * 0.3,
+      (nearest.dy - center.dy) / center.dy * _dragLean,
+    );
+    final stretch = outside == Offset.zero
+        ? lean
+        : lean +
+              outside /
+                  outside.distance *
+                  McMotion.rubberBand(outside.distance, _maxDragStretch);
+    if (stretch == _dragStretch) return;
+    _dragStretch = stretch;
     _entry?.markNeedsBuild();
   }
 
   void _endDrag() {
     final index = _dragging && !_scrolling ? _activeIndex : null;
-    final wasDragging = _dragging;
+    final wasTouched = _dragging || (_liquid && _touched);
     _resetDrag();
-    if (!wasDragging) return;
+    if (!wasTouched) return;
     _activeIndex = null;
     _entry?.markNeedsBuild();
     if (index != null && _isEnabledAt(index)) _select(widget.items[index]);
@@ -308,7 +404,9 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     }
     _geometryController.animateWith(
       SpringSimulation(
-        opening ? _openSpring : _closeSpring,
+        _liquid
+            ? (opening ? McJelly.open : McJelly.close)
+            : (opening ? _openSpring : _closeSpring),
         _geometryController.value,
         target,
         _geometryController.velocity,
@@ -326,6 +424,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _liquid = McGlassTheme.isLiquid(context);
     if (McMotion.reduceMotionOf(context) && _entry != null) {
       _refreshOverlay();
     }
@@ -348,6 +447,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
       }
       if (_activeIndex case final index? when !_isEnabledAt(index)) {
         _activeIndex = null;
+        _highlight = null;
       }
       if (McMotion.reduceMotionOf(context)) {
         _instant = true;
@@ -376,26 +476,33 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     super.dispose();
   }
 
-  /// Closes the menu when its route stops being the top-most route, so the
-  /// overlay never lingers over a page pushed afterwards.
+  /// Closes the menu when a page covers its own route or, with nested
+  /// navigators, one around it, so the overlay never lingers over that page.
   void _attachRoute() {
     _detachRoute();
-    _route = ModalRoute.of(context);
-    _route?.secondaryAnimation?.addListener(_onRouteChanged);
+    BuildContext? inner = context;
+    while (inner != null) {
+      final route = ModalRoute.of(inner);
+      if (route == null) break;
+      route.secondaryAnimation?.addListener(_onRouteChanged);
+      _routes.add(route);
+      inner = route.navigator?.context;
+    }
   }
 
   void _detachRoute() {
-    _route?.secondaryAnimation?.removeListener(_onRouteChanged);
-    _route = null;
+    for (final route in _routes) {
+      route.secondaryAnimation?.removeListener(_onRouteChanged);
+    }
+    _routes.clear();
   }
 
   void _onRouteChanged() {
-    final route = _route;
-    if (!mounted || route == null) return;
-    final covered = (route.secondaryAnimation?.value ?? 0) > 0;
-    if (covered || !route.isCurrent) {
-      _close(immediate: true, restoreFocus: false);
-    }
+    if (!mounted) return;
+    final covered = _routes.any(
+      (route) => (route.secondaryAnimation?.value ?? 0) > 0 || !route.isCurrent,
+    );
+    if (covered) _close(immediate: true, restoreFocus: false);
   }
 
   void _toggle() {
@@ -414,6 +521,10 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     if (geometry == null) return;
 
     _geometry = geometry;
+    _withGlassStyle = McGlassTheme.capture(context);
+    if (widget.liftChild) {
+      _childThemes = InheritedTheme.capture(from: context, to: null);
+    }
     _closing = false;
     _instant =
         keyboard ||
@@ -424,14 +535,21 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     if (_entry case final entry?) {
       entry.markNeedsBuild();
     } else {
-      final entry = OverlayEntry(builder: _buildOverlay);
+      final entry = OverlayEntry(
+        builder: (_) => _withGlassStyle!(Builder(builder: _buildOverlay)),
+      );
       _entry = entry;
       Overlay.of(context, rootOverlay: true).insert(entry);
       _attachRoute();
+      _updateTrigger();
     }
     final freshOpen = _controller.value == 0 && _geometryController.value == 0;
-    _controller.duration = widget.animationDuration;
-    _controller.reverseDuration = widget.animationDuration < _exitDuration
+    _controller.duration = _liquid
+        ? _liquidEnterDuration
+        : widget.animationDuration;
+    _controller.reverseDuration = _liquid
+        ? _liquidExitDuration
+        : widget.animationDuration < _exitDuration
         ? widget.animationDuration
         : _exitDuration;
     _rowsController.duration = _rowsDuration;
@@ -445,7 +563,9 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
       _springTo(1, opening: true);
       if (freshOpen) _rowsController.forward(from: 0);
     }
-    if (!keyboard) McHaptics.selection();
+    if (!keyboard) {
+      _tick(widget.liftChild ? McHaptics.heavy : McHaptics.selection);
+    }
     _menuFocus.requestFocus();
     if (_activeIndex case final index?) _revealRow(index);
     widget.onOpenChanged?.call(true);
@@ -461,7 +581,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
 
     _closing = true;
     if (restoreFocus &&
-        (_route?.isCurrent ?? true) &&
+        _routes.every((route) => route.isCurrent) &&
         _triggerFocus.canRequestFocus) {
       _triggerFocus.requestFocus();
     }
@@ -470,7 +590,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     } else {
       entry.markNeedsBuild();
       _controller.reverse();
-      _springTo(_closedSpring, opening: false);
+      _springTo(_liquid ? 0 : _closedSpring, opening: false);
     }
     widget.onOpenChanged?.call(false);
   }
@@ -481,6 +601,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     _entry?.remove();
     _entry = null;
     _closing = false;
+    _updateTrigger();
     _geometryController.stop();
     _rowsController.stop();
     _controller.value = 0;
@@ -488,13 +609,25 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     _rowsController.value = 0;
   }
 
+  /// Hides or shows the original of a lifted child.
+  void _updateTrigger() {
+    if (!widget.liftChild || !mounted) return;
+    // A route change can close the menu while widgets are being built.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _updateTrigger());
+    } else {
+      setState(() {});
+    }
+  }
+
   void _select(McPopoverMenuItem<T> item, {bool keyboard = false}) {
     if (_closing || !widget.enabled || !item.enabled) return;
     if (!keyboard) {
       if (item.isDestructive) {
-        McHaptics.medium();
+        _tick(McHaptics.medium);
       } else {
-        McHaptics.selection();
+        _tick(McHaptics.selection);
       }
     }
     try {
@@ -667,7 +800,11 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     final maxHeight = math.max(spaceOnSide, 0.0);
     if (maxHeight == 0) return null;
 
-    var horizontal = widget.alignment;
+    var horizontal = !widget.liftChild
+        ? widget.alignment
+        : triggerRect.center.dx > screenSize.width / 2 + 1
+        ? McPopoverMenuAlignment.end
+        : McPopoverMenuAlignment.start;
     final nudge = widget.offset.dx;
 
     // Flip horizontally only when the requested side genuinely cannot hold the
@@ -741,8 +878,28 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
       curve: widget.animationCurve,
       reverseCurve: _exitCurve,
     );
-    final panel = _buildPanel(overlayContext, geometry);
-    return SizedBox.expand(
+    Widget panel = _buildPanel(overlayContext, geometry);
+    if (_liquid && !_instant) {
+      panel = OffsetSpringBuilder(
+        value: _dragStretch,
+        spring: _dragStretch == Offset.zero
+            ? McJelly.release
+            : GlassSpring.interactive(),
+        child: panel,
+        builder: (context, offset, child) => SpringBuilder(
+          value: _touched ? 1 : 0,
+          spring: _touched ? McJelly.press : McJelly.release,
+          child: child,
+          builder: (context, press, child) => RawLiquidStretch(
+            stretchPixels: offset,
+            pressGrowthPixels: press * _pressGrowth,
+            anchorStretch: true,
+            child: child!,
+          ),
+        ),
+      );
+    }
+    final overlay = SizedBox.expand(
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -751,11 +908,22 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
               behavior: HitTestBehavior.opaque,
               excludeFromSemantics: true,
               onTapUp: _onBarrierTap,
-              child: ColoredBox(
-                color: widget.barrierColor ?? const Color(0x00000000),
-              ),
+              child: widget.liftChild
+                  ? Semantics(
+                      label: Localizations.of<MaterialLocalizations>(
+                        overlayContext,
+                        MaterialLocalizations,
+                      )?.modalBarrierDismissLabel,
+                      onTap: _close,
+                      onDismiss: _close,
+                      child: _buildBlur(overlayContext),
+                    )
+                  : ColoredBox(
+                      color: widget.barrierColor ?? const Color(0x00000000),
+                    ),
             ),
           ),
+          if (widget.liftChild) _buildLiftedChild(),
           CompositedTransformFollower(
             link: _layerLink,
             showWhenUnlinked: false,
@@ -772,13 +940,24 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
                   onKeyEvent: _onMenuKey,
                   child: _instant
                       ? panel
-                      : FadeTransition(
+                      : McGlassFadeTransition(
                           opacity: animation,
                           child: AnimatedBuilder(
                             animation: _geometryController,
                             child: panel,
                             builder: (context, child) {
                               final t = _geometryController.value;
+                              if (_liquid) {
+                                return McJellyTransform(
+                                  value: t,
+                                  velocity: _geometryController.isAnimating
+                                      ? _geometryController.velocity
+                                      : 0,
+                                  from: _liquidEnterScale,
+                                  alignment: geometry.scaleOrigin,
+                                  child: child!,
+                                );
+                              }
                               return Transform.translate(
                                 offset: Offset(
                                   0,
@@ -800,6 +979,61 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
         ],
       ),
     );
+    if (!widget.liftChild) return overlay;
+    // The page is blurred, so screen readers should not wander into it.
+    return BlockSemantics(blocking: !_closing, child: overlay);
+  }
+
+  Widget _buildBlur(BuildContext context) {
+    final color =
+        widget.barrierColor ??
+        (context.mc.brightness == Brightness.dark
+            ? const Color(0x66000000)
+            : const Color(0x29000000));
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeOut.transform(_controller.value);
+        return BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10 * t, sigmaY: 10 * t),
+          child: ColoredBox(color: color.withValues(alpha: color.a * t)),
+        );
+      },
+    );
+  }
+
+  Widget _buildLiftedChild() {
+    final box = _triggerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || box.size.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final size = box.size;
+    return CompositedTransformFollower(
+      link: _layerLink,
+      showWhenUnlinked: false,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: ExcludeFocus(
+            child: AnimatedBuilder(
+              animation: _geometryController,
+              builder: (context, child) => Transform.scale(
+                scale:
+                    1 +
+                    _geometryController.value * _liftGrowth / size.longestSide,
+                child: child,
+              ),
+              child: SizedBox.fromSize(
+                size: size,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: _childThemes!.wrap(widget.child),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildPanel(BuildContext context, _McPopoverGeometry geometry) {
@@ -813,6 +1047,12 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     while (_rowKeys.length < widget.items.length) {
       _rowKeys.add(GlobalKey());
     }
+    final rowRadius = _liquid
+        ? math.max(
+            McRadii.navigation,
+            widget.radius + _liquidExtraRadius - widget.padding.vertical / 2,
+          )
+        : McRadii.navigation;
     final rows = List.generate(widget.items.length, (index) {
       final item = widget.items[index];
       final row = _McPopoverMenuRow(
@@ -822,11 +1062,15 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
         iconColor: item.iconColor,
         selected:
             widget.selectedValue != null && item.value == widget.selectedValue,
-        highlighted: _activeIndex == index,
+        highlighted: _activeIndex == index && _highlight == null,
+        emphasized: item.isDefault,
         showCheckmark: widget.showCheckmark,
         destructive: item.isDestructive,
         enabled: item.enabled && widget.enabled,
         minHeight: widget.itemHeight,
+        radius: rowRadius,
+        fillsOnPress: !_liquid,
+        fillsSelection: !_liquid || !widget.showCheckmark,
         onTap: () => _select(item),
       );
       if (_instant) return row;
@@ -869,6 +1113,11 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
         _pointerStart = event.position;
         _dragging = false;
         _scrolling = false;
+        if (_liquid) {
+          _activeIndex = null;
+          _updateDrag(event.position);
+          _entry?.markNeedsBuild();
+        }
       },
       onPointerMove: _onSelectionMove,
       onPointerUp: (event) {
@@ -885,6 +1134,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
               (notification.scrollDelta ?? 0) != 0) {
             _scrolling = true;
             _activeIndex = null;
+            _highlight = null;
             _entry?.markNeedsBuild();
           }
           return false;
@@ -897,10 +1147,24 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
             child: SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               padding: widget.padding,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: rows,
+              child: Stack(
+                key: _rowsKey,
+                children: [
+                  if (_liquid)
+                    Positioned.fill(
+                      child: McMenuHighlight(
+                        row: _highlight,
+                        color: McGlass.contentFillOf(context),
+                        radius: rowRadius,
+                        animate: !_instant,
+                      ),
+                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: rows,
+                  ),
+                ],
               ),
             ),
           ),
@@ -911,14 +1175,17 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     final shadows =
         widget.shadows ??
         <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: m.brightness == Brightness.dark ? 0.42 : 0.16,
+          // Liquid Glass draws its own shadow outside the panel; one painted
+          // here would show through it.
+          if (!_liquid)
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: m.brightness == Brightness.dark ? 0.42 : 0.16,
+              ),
+              blurRadius: 28,
+              spreadRadius: -4,
+              offset: const Offset(0, 10),
             ),
-            blurRadius: 28,
-            spreadRadius: -4,
-            offset: const Offset(0, 10),
-          ),
         ];
 
     // Text inside an overlay is not under a Material / Scaffold, so provide a
@@ -929,16 +1196,12 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
         fontSize: 15,
         decoration: TextDecoration.none,
       ),
-      child: McSmoothCorners.clip(
-        borderRadius: borderRadius,
+      child: McGlass(
+        radius: _liquid ? widget.radius + _liquidExtraRadius : widget.radius,
         side: side,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: ColoredBox(
-            color: widget.backgroundColor ?? m.card.withValues(alpha: 0.94),
-            child: content,
-          ),
-        ),
+        blurSigma: 22,
+        color: widget.backgroundColor ?? m.card.withValues(alpha: 0.94),
+        child: content,
       ),
     );
 
@@ -960,13 +1223,14 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
         widget.enabled &&
         widget.items.isNotEmpty &&
         (widget.openOnTap || widget.openOnLongPress);
+    // A lifted child keeps its own role and focus; the menu is an extra on it.
     return Semantics(
-      button: true,
-      enabled: widget.enabled,
+      button: widget.liftChild ? null : true,
+      enabled: widget.liftChild ? null : widget.enabled,
       child: CompositedTransformTarget(
         link: _layerLink,
         child: FocusableActionDetector(
-          enabled: interactive,
+          enabled: interactive && !widget.liftChild,
           focusNode: _triggerFocus,
           onShowFocusHighlight: (value) =>
               setState(() => _showTriggerFocus = value),
@@ -1003,7 +1267,12 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
                     ? Border.all(color: context.mc.primary, width: 2)
                     : null,
               ),
-              child: widget.child,
+              child: widget.liftChild
+                  ? Opacity(
+                      opacity: _entry == null ? 1 : 0,
+                      child: widget.child,
+                    )
+                  : widget.child,
             ),
           ),
         ),
@@ -1042,10 +1311,14 @@ class _McPopoverMenuRow extends StatefulWidget {
     required this.label,
     required this.selected,
     required this.highlighted,
+    required this.emphasized,
+    required this.fillsOnPress,
+    required this.fillsSelection,
     required this.showCheckmark,
     required this.destructive,
     required this.enabled,
     required this.minHeight,
+    required this.radius,
     required this.onTap,
     this.icon,
     this.iconColor,
@@ -1056,10 +1329,18 @@ class _McPopoverMenuRow extends StatefulWidget {
   final Color? iconColor;
   final bool selected;
   final bool highlighted;
+  final bool emphasized;
+
+  /// False when a [McMenuHighlight] behind the rows shows the press.
+  final bool fillsOnPress;
+
+  /// False where the checkmark alone marks the selected row.
+  final bool fillsSelection;
   final bool showCheckmark;
   final bool destructive;
   final bool enabled;
   final double minHeight;
+  final double radius;
   final VoidCallback onTap;
 
   @override
@@ -1094,9 +1375,9 @@ class _McPopoverMenuRowState extends State<_McPopoverMenuRow> {
     final Color background;
     if (!enabled) {
       background = const Color(0x00000000);
-    } else if (_pressed || widget.highlighted) {
+    } else if ((_pressed && widget.fillsOnPress) || widget.highlighted) {
       background = m.selectionFill;
-    } else if (widget.selected) {
+    } else if (widget.selected && widget.fillsSelection) {
       background = m.primary.withValues(alpha: _hovered ? 0.16 : 0.10);
     } else if (_hovered) {
       background = m.selectionFill;
@@ -1124,7 +1405,7 @@ class _McPopoverMenuRowState extends State<_McPopoverMenuRow> {
             decoration: ShapeDecoration(
               color: background,
               shape: McSmoothCorners.shape(
-                BorderRadius.circular(McRadii.navigation),
+                BorderRadius.circular(widget.radius),
                 side: widget.highlighted
                     ? BorderSide(color: m.primary, width: 2)
                     : BorderSide.none,
@@ -1143,7 +1424,7 @@ class _McPopoverMenuRowState extends State<_McPopoverMenuRow> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 15,
-                      fontWeight: widget.selected
+                      fontWeight: widget.selected || widget.emphasized
                           ? FontWeight.w600
                           : FontWeight.w500,
                       color: foreground,
