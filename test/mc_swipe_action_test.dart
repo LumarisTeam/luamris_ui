@@ -208,4 +208,179 @@ void main() {
     expect(calls, 1);
     semantics.dispose();
   });
+
+  testWidgets(
+    'full swipe right triggers first left action and closes the row',
+    (tester) async {
+      final triggered = <String>[];
+      await tester.pumpWidget(
+        harness(
+          McSwipeAction(
+            leftActions: [
+              McSwipeActionItem(
+                label: 'Read',
+                onPressed: () => triggered.add('Read'),
+              ),
+              McSwipeActionItem(
+                label: 'Pin',
+                onPressed: () => triggered.add('Pin'),
+              ),
+            ],
+            child: const McListTile(title: Text('Row')),
+          ),
+        ),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(McSwipeAction)),
+      );
+      await gesture.moveBy(const Offset(240, 0));
+      await tester.pump();
+      expect(triggered, isEmpty);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(triggered, ['Read']);
+      expect(find.text('Read'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'full swipe left triggers outermost (last) right action and closes',
+    (tester) async {
+      final triggered = <String>[];
+      await tester.pumpWidget(
+        harness(
+          McSwipeAction(
+            rightActions: [
+              McSwipeActionItem(
+                label: 'Star',
+                onPressed: () => triggered.add('Star'),
+              ),
+              McSwipeActionItem(
+                label: 'Delete',
+                isDestructive: true,
+                onPressed: () => triggered.add('Delete'),
+              ),
+            ],
+            child: const McListTile(title: Text('Row')),
+          ),
+        ),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(McSwipeAction)),
+      );
+      await gesture.moveBy(const Offset(-250, 0));
+      await tester.pump();
+      expect(triggered, isEmpty);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(triggered, ['Delete']);
+      expect(find.text('Delete'), findsNothing);
+    },
+  );
+
+  testWidgets('pulling back below threshold disarms full swipe', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      harness(
+        McSwipeAction(
+          rightActions: [
+            McSwipeActionItem(label: 'Delete', onPressed: () => calls++),
+          ],
+          child: const McListTile(title: Text('Row')),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(McSwipeAction)),
+    );
+    await gesture.moveBy(const Offset(-250, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(140, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(calls, 0);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('disabling full swipe per side prevents direct trigger', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      harness(
+        McSwipeAction(
+          allowLeftFullSwipe: false,
+          allowRightFullSwipe: false,
+          leftActions: [
+            McSwipeActionItem(label: 'Read', onPressed: () => calls++),
+          ],
+          rightActions: [
+            McSwipeActionItem(label: 'Delete', onPressed: () => calls++),
+          ],
+          child: const McListTile(title: Text('Row')),
+        ),
+      ),
+    );
+
+    final leftGesture = await tester.startGesture(
+      tester.getCenter(find.byType(McSwipeAction)),
+    );
+    await leftGesture.moveBy(const Offset(280, 0));
+    await tester.pump();
+    await leftGesture.up();
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+    expect(find.text('Read'), findsOneWidget);
+
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    final rightGesture = await tester.startGesture(
+      tester.getCenter(find.byType(McSwipeAction)),
+    );
+    await rightGesture.moveBy(const Offset(-280, 0));
+    await tester.pump();
+    await rightGesture.up();
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('full swipe with reduceMotion triggers and settles immediately', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      harness(
+        McSwipeAction(
+          rightActions: [
+            McSwipeActionItem(label: 'Delete', onPressed: () => calls++),
+          ],
+          child: const McListTile(title: Text('Row')),
+        ),
+        reduceMotion: true,
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(McSwipeAction)),
+    );
+    await gesture.moveBy(const Offset(-250, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(calls, 1);
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.text('Delete'), findsNothing);
+  });
 }
