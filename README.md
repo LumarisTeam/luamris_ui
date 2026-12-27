@@ -14,7 +14,9 @@ dependencies:
   luamris_ui:
     git:
       url: https://github.com/LumarisTeam/luamris_ui
-      ref: v0.6.1
+      ref: v0.7.0
+  cupertino_ui: ^1.1.3
+  material_ui: ^1.7.0
 ```
 
 ```dart
@@ -22,6 +24,8 @@ import 'package:luamris_ui/luamris_ui.dart';
 ```
 
 > 零额外状态管理依赖。开箱即用。
+>
+> 组件基于 `cupertino_ui` 和 `material_ui`，应用必须依赖它们，不要混用 `package:flutter/material.dart` 或 `package:flutter/cupertino.dart`：两边的同名类型互不相通。
 
 ---
 
@@ -30,36 +34,43 @@ import 'package:luamris_ui/luamris_ui.dart';
 ### Cupertino 应用（推荐 iOS 风格）
 
 ```dart
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const MyCupertinoApp());
 }
 
-class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+class MyCupertinoApp extends StatefulWidget {
+  const MyCupertinoApp({super.key});
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  State<MyCupertinoApp> createState() => _MyCupertinoAppState();
 }
 
-class _MyAppState extends State<MyApp> {
-  ThemeMode _themeMode = ThemeMode.system;
+class _MyCupertinoAppState extends State<MyCupertinoApp> {
+  Brightness? _brightness; // null 表示跟随系统
+
+  void _toggleTheme() {
+    final current = _brightness ?? MediaQuery.platformBrightnessOf(context);
+    setState(() {
+      _brightness = current == Brightness.dark
+          ? Brightness.light
+          : Brightness.dark;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return CupertinoApp(
-      themeMode: _themeMode, // ← 原生切换，自动通知整棵树
+      theme: CupertinoThemeData(brightness: _brightness), // ← 切换亮 / 暗
       builder: (context, child) => McThemeData.wrap(child: child!), // ← 注入主题
-      home: HomePage(
-        onToggleTheme: () {
-          setState(() {
-            _themeMode = _themeMode == ThemeMode.dark
-                ? ThemeMode.light
-                : ThemeMode.dark;
-          });
-        },
+      home: McPageScaffold(
+        title: '我的课表',
+        child: McButton.primary(
+          onPressed: _toggleTheme,
+          child: const Text('切换深浅色'),
+        ),
       ),
     );
   }
@@ -69,22 +80,46 @@ class _MyAppState extends State<MyApp> {
 ### Material 应用
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const MyMaterialApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MyMaterialApp extends StatefulWidget {
+  const MyMaterialApp({super.key});
+
+  @override
+  State<MyMaterialApp> createState() => _MyMaterialAppState();
+}
+
+class _MyMaterialAppState extends State<MyMaterialApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  void _toggleTheme() {
+    final isDark = switch (_themeMode) {
+      ThemeMode.system =>
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      ThemeMode.light => false,
+      ThemeMode.dark => true,
+    };
+    setState(() => _themeMode = isDark ? ThemeMode.light : ThemeMode.dark);
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      theme: McThemeData.materialTheme(McColors.light),     // ← 浅色主题
-      darkTheme: McThemeData.materialTheme(McColors.dark),  // ← 深色主题
-      home: const HomePage(),
+      theme: McThemeData.materialTheme(McColors.light), // ← 浅色主题
+      darkTheme: McThemeData.materialTheme(McColors.dark), // ← 深色主题
+      themeMode: _themeMode, // ← 切换亮 / 暗
+      home: McPageScaffold(
+        title: '我的课表',
+        child: McButton.primary(
+          onPressed: _toggleTheme,
+          child: const Text('切换深浅色'),
+        ),
+      ),
     );
   }
 }
@@ -166,7 +201,9 @@ cd example && flutter run
 | `McPageScaffold.builder` | 给自带滚动容器的页面用，例如标签页；把顶栏和安全区高度传给 `bodyBuilder` |
 | `McAppBar` | 顶栏：液态玻璃下按钮悬浮在玻璃胶囊里，否则是整条毛玻璃；`isMainPage: true` 时标题靠左、没有返回键 |
 | `McPageHeader` | 跟着内容滚动的主页面页头，与 `isMainPage` 的 `McAppBar` 对齐 |
-| `McTabBar` | 放在 `McAppBar.bottom` 的标签栏 |
+| `McTabBar` | 放在 `McAppBar.bottom` 的标签栏，跟随 `TabController` |
+| `McTabBar.controlled` | 选中项由页面自己保存的标签栏：可横向滚动，标签数量可以随时变化，`trailing` 可放转圈或重试按钮 |
+| `McSliverCenter` | 放在最后一个 sliver，把加载态或空态居中在剩余空间里，不会被底栏顶偏 |
 | `McStatusBarBlur` | 没有固定顶栏的页面用它虚化状态栏下方的内容 |
 | `McPlatformViewScope` | 包住含 WebView 或原生地图的页面，浮层改用毛玻璃 |
 
@@ -190,6 +227,8 @@ cd example && flutter run
 | `McSlider` | 滑块，参数与 Material `Slider` 相同，支持 `divisions` |
 | `McCheckbox` | 圆形勾选框，44pt 触控区域，用 `semanticLabel` 提供朗读文字 |
 | `McSearchField` | 搜索框 |
+| `McMenuTile` | “标题 + 当前值 + 箭头”的选择行，点开是 `McPopoverMenu`；可放进 `McSection` 和 `McFormSection`，支持 `placeholder` 和 `loading` |
+| `McImagePickerGrid` | 选图网格：缩略图、删除按钮和添加格，按格子大小解码；选图、权限和上传由应用处理 |
 
 都随 `McGlassTheme` 切换外观。
 
@@ -254,12 +293,22 @@ McSection(
 
 `McCard.groupedList` 是没有标题的 `McSection`，`McFormSection` 在它的基础上统一表单标签宽度。分组内的 `McListTile` 默认直角（由卡片裁剪）、标题 17pt。
 
-### 状态 — `McEmpty`
+### 状态 — `McEmpty` / `McLoading`
 
 | 构造 | 说明 |
 |------|------|
-| `.placeholder(icon:, title:, description:)` | 空状态：图标 + 标题 + 描述 |
-| `.retry(title:, description:, onRetry:)`) | 错误重试状态，自动带重试按钮 |
+| `McEmpty.placeholder(icon:, title:)` | 空状态：图标 + 标题，`description` 和 `action` 可选 |
+| `McEmpty.retry(title:, onRetry:)` | 错误重试状态，自动带重试按钮 |
+| `McLoading(title:, message:)` | 转圈加文字，`compact: true` 时文字在右侧；读屏会播报文字 |
+
+`McEmpty` 默认带玻璃卡片，放在卡片里或整页居中时传 `card: false`。
+
+```dart
+McPageScaffold(
+  title: '消息',
+  slivers: const [McSliverCenter(child: McLoading(title: '正在加载'))],
+);
+```
 
 ### 表单 — `McField`
 
@@ -272,8 +321,8 @@ McSection(
 
 | 组件 | 说明 |
 |------|------|
-| `McAvatar` | 支持网络图片（PNG / JPEG / SVG / DiceBear），首字母回退 |
-| `McNetworkImage` | 磁盘缓存网络图片，自动计算内存缓存分辨率 |
+| `McAvatar` | 圆形头像，接收任意 `ImageProvider`，没有图片时显示首字母 |
+| `McNetworkImage` | 带占位和失败图标的图片，接收任意 `ImageProvider`；磁盘缓存由传入的 provider 决定，大图请外包 `ResizeImage` |
 
 ### 玻璃表面 — `McGlass`
 
@@ -312,7 +361,8 @@ McJellyPop(child: McGlass(radius: 24, child: content)); // 出现时过冲后落
 
 | 函数 | 说明 |
 |------|------|
-| `showMcBottomSheet` | 悬浮毛玻璃底部弹层：四周留白、全圆角、顶部手柄与关闭按钮；手机滑入，平板居中 |
+| `showMcBottomSheet` | 悬浮毛玻璃底部弹层：四周留白、全圆角、顶部手柄与关闭按钮；手机滑入，平板居中；自动避让键盘 |
+| `showMcActionSheet<T>()` | 操作表，返回所选项的值；传 `selectedValue` 时是带勾选的单选 |
 | `McFeedback.showInfo()` | 信息 Toast（蓝色），3 秒消失 |
 | `McFeedback.showSuccess()` | 成功 Toast（绿色），3 秒消失 |
 | `McFeedback.showError()` | 错误 Toast（红色），3 秒消失 |
@@ -322,6 +372,8 @@ McJellyPop(child: McGlass(radius: 24, child: content)); // 出现时过冲后落
 | `showMcDialog<T>()` | 通用多操作对话框，支持任意返回值、异步回调、`autoPop` |
 
 所有对话框沿用同一套玻璃表面（`McGlass`）和圆角按钮。
+
+Toast 同时只显示一条，新的会替换旧的。`McFeedback.show*` 在 Toast 出现后立即返回，不等它消失。
 
 `showMcBottomSheet` 默认是悬浮卡片样式：左右及底部各 8 的留白，四角统一 24 圆角，顶部带拖拽手柄。传 `showCloseButton: true` 可在左上角显示圆形关闭按钮；不需要手柄传 `showHandle: false`；要恢复贴底样式传 `floating: false`。
 
@@ -356,7 +408,7 @@ showMcBottomSheet(
 
 ```dart
 final ok = await showMcConfirmDialog(
-  context,
+  context: context,
   title: '删除确认',
   message: '此操作无法撤销，确定要删除吗？',
   cancelText: '取消',
@@ -365,7 +417,7 @@ final ok = await showMcConfirmDialog(
 );
 
 final name = await showMcInputDialog(
-  context,
+  context: context,
   title: '修改昵称',
   hintText: '请输入昵称',
   cancelText: '取消',
@@ -373,12 +425,32 @@ final name = await showMcInputDialog(
 );
 ```
 
-操作表用 `showCupertinoModalPopup` 搭配 `McActionSheet` / `McActionSheetAction`，参数与 `CupertinoActionSheet` 相同，不支持液态玻璃时自动显示 Cupertino 版本。
+`showMcBottomSheet` 会升到键盘上方，`builder` 里读到的 `viewInsets.bottom` 为 0，不用再自己加内边距。要自己处理键盘时传 `avoidKeyboard: false`。
+
+```dart
+final action = await showMcActionSheet(
+  context: context,
+  title: '帖子',
+  options: const [
+    McActionSheetOption(value: PostAction.share, label: '分享'),
+    McActionSheetOption(
+      value: PostAction.delete,
+      label: '删除',
+      isDestructive: true,
+    ),
+  ],
+);
+```
+
+返回 `null` 只表示用户关掉了操作表，所以选项的值不能是 `null`；需要“不选”这一项时，用记录类型包一层，例如 `({Tag? tag})`。取消按钮的文字默认取 `CupertinoLocalizations`，也可以传 `cancelText`。
+
+需要自定义行时，用 `showCupertinoModalPopup` 搭配 `McActionSheet` / `McActionSheetAction`，参数与 `CupertinoActionSheet` 相同，不支持液态玻璃时自动显示 Cupertino 版本。
 
 ### 元素左右滑动
 
 用 `McSwipeAction` 包裹列表行或卡片。右滑露出 `leftActions`，左滑露出
-`rightActions`（始终指物理左右方向），可只配置一侧。滑动只展开按钮，点击按钮才执行回调并收起；删除、确认和数据更新由业务方处理。
+`rightActions`（始终指物理左右方向），可只配置一侧。滑动默认只展开按钮，点击按钮才执行回调并收起；删除、确认和数据更新由业务方处理。
+传 `allowLeftFullSwipe` / `allowRightFullSwipe: true` 后，滑过行宽的 `fullSwipeThreshold`（默认 60%）再松手，会直接执行最外侧的操作。
 
 ```dart
 McSwipeAction(
@@ -525,6 +597,33 @@ Scaffold(
 ```
 
 再次点按已选中的项也会触发 `onItemSelected`，可用来回到顶部或返回根页面。
+
+`McBottomBarItem.badge` 在图标右上角显示角标：空字符串是红点，其他文字是小胶囊。用 `badgeSemanticLabel` 提供朗读文字，例如 `'3 条未读'`。
+
+### 平板侧栏 — `McNavigationRail`
+
+图标在上、文字在下的窄侧栏，与 `McBottomBar` 用同一组 `items` 和回调，可以按宽度切换。侧栏已经占住左侧安全区，旁边的页面要去掉这一侧的内边距：
+
+```dart
+Row(
+  children: [
+    McNavigationRail(
+      items: items,
+      selectedIndex: index,
+      onItemSelected: select,
+    ),
+    Expanded(
+      child: MediaQuery.removePadding(
+        context: context,
+        removeLeft: true,
+        child: page,
+      ),
+    ),
+  ],
+)
+```
+
+当前页面不在 `items` 里时，`selectedIndex` 传 `-1`。
 
 ### macOS 侧边栏
 
@@ -797,7 +896,7 @@ McSmoothCorners.clip(
 
 ## 主题切换
 
-直接使用 Flutter 原生的 `CupertinoApp.themeMode` 或 `MaterialApp.themeMode`，`context.mc` 自动跟随。
+`CupertinoApp` 通过 `CupertinoThemeData(brightness:)` 切换，`MaterialApp` 通过 `themeMode` 切换，`context.mc` 自动跟随。
 
 ### Cupertino 方式
 
@@ -805,20 +904,23 @@ McSmoothCorners.clip(
 class MyApp extends StatefulWidget { ... }
 
 class _MyAppState extends State<MyApp> {
-  ThemeMode _mode = ThemeMode.system;
+  Brightness? _brightness; // null 表示跟随系统
 
   @override
   Widget build(BuildContext context) {
+    final dark =
+        (_brightness ?? MediaQuery.platformBrightnessOf(context)) ==
+        Brightness.dark;
     return CupertinoApp(
-      themeMode: _mode,
+      theme: CupertinoThemeData(brightness: _brightness),
       builder: (context, child) => McThemeData.wrap(child: child!),
       home: CupertinoButton(
         onPressed: () {
           setState(() {
-            _mode = _mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+            _brightness = dark ? Brightness.light : Brightness.dark;
           });
         },
-        child: Icon(_mode == ThemeMode.dark
+        child: Icon(dark
             ? CupertinoIcons.moon_fill
             : CupertinoIcons.sun_max_fill),
       ),

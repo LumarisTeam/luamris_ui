@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/mc_motion.dart';
@@ -7,6 +8,7 @@ import '../theme/mc_context.dart';
 import '../theme/mc_spacing.dart';
 import '../theme/mc_text_styles.dart';
 import 'mc_app_bar.dart';
+import 'mc_page_bottom_space.dart';
 import 'mc_search_field.dart';
 
 /// Navigation bar style for [McPageScaffold].
@@ -215,12 +217,26 @@ class _McPageScaffoldState extends State<McPageScaffold> {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
     }
+    final pixels = notification.metrics.pixels;
+    // A refresh header that collapses starts a scroll during layout, when sizes
+    // may not be read.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _updateCollapsed(pixels);
+      });
+    } else {
+      _updateCollapsed(pixels);
+    }
+    return false;
+  }
+
+  void _updateCollapsed(double pixels) {
     final title = _largeTitleKey.currentContext?.findRenderObject();
     // A sliver far off screen may have been dropped with its render object.
     if (title is RenderBox && title.hasSize) {
-      _collapsed.value = notification.metrics.pixels > title.size.height - 12;
+      _collapsed.value = pixels > title.size.height - 12;
     }
-    return false;
   }
 
   @override
@@ -304,65 +320,70 @@ class _McPageScaffoldState extends State<McPageScaffold> {
       ),
     );
 
-    final scrollView = CustomScrollView(
-      controller: widget.scrollController,
-      physics: widget.physics,
-      keyboardDismissBehavior: widget.keyboardDismissBehavior,
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.only(top: safe.top),
-          sliver: widget.onRefresh == null
-              ? null
-              : CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
-        ),
-        if (_hasLargeTitle)
-          SliverToBoxAdapter(
-            child: centered(
-              Padding(
-                key: _largeTitleKey,
-                padding: sides.copyWith(top: 4, bottom: 8),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      widget.title!,
-                      style: McTextStyles.largeTitle(context),
+    final scrollView = McPageBottomSpace(
+      height: bottomSpace,
+      child: CustomScrollView(
+        controller: widget.scrollController,
+        physics: widget.physics,
+        keyboardDismissBehavior: widget.keyboardDismissBehavior,
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.only(top: safe.top),
+            sliver: widget.onRefresh == null
+                ? null
+                : CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
+          ),
+          if (_hasLargeTitle)
+            SliverToBoxAdapter(
+              child: centered(
+                Padding(
+                  key: _largeTitleKey,
+                  padding: sides.copyWith(top: 4, bottom: 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        widget.title!,
+                        style: McTextStyles.largeTitle(context),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        if (search != null)
-          SliverToBoxAdapter(
-            child: centered(
-              Padding(
-                padding: sides.copyWith(
-                  top: McSpacing.xs,
-                  bottom: McSpacing.xs,
+          if (search != null)
+            SliverToBoxAdapter(
+              child: centered(
+                Padding(
+                  padding: sides.copyWith(
+                    top: McSpacing.xs,
+                    bottom: McSpacing.xs,
+                  ),
+                  child: _McEmbeddedSearchBar(config: search),
                 ),
-                child: _McEmbeddedSearchBar(config: search),
               ),
             ),
-          ),
-        ...?widget.slivers,
-        // Measure the actual laid-out height. Intrinsic sizing via
-        // SliverFillRemaining cannot handle LayoutBuilder descendants.
-        if (widget.child case final child?)
-          SliverToBoxAdapter(
-            child: centered(
-              Padding(
-                padding: sides.copyWith(
-                  top: padding.top,
-                  bottom: bottomBar == null ? padding.bottom : 0,
+          ...?widget.slivers,
+          // Measure the actual laid-out height. Intrinsic sizing via
+          // SliverFillRemaining cannot handle LayoutBuilder descendants.
+          // The boundary keeps scrolling from repainting the page; it does not
+          // clip shadows.
+          if (widget.child case final child?)
+            SliverToBoxAdapter(
+              child: centered(
+                Padding(
+                  padding: sides.copyWith(
+                    top: padding.top,
+                    bottom: bottomBar == null ? padding.bottom : 0,
+                  ),
+                  child: RepaintBoundary(child: child),
                 ),
-                child: child,
               ),
             ),
-          ),
-        SliverToBoxAdapter(child: SizedBox(height: bottomSpace)),
-      ],
+          SliverToBoxAdapter(child: SizedBox(height: bottomSpace)),
+        ],
+      ),
     );
 
     return NotificationListener<ScrollNotification>(

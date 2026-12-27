@@ -132,6 +132,69 @@ void main() {
       expect(bottom(), closeTo(rest, 0.5));
     });
 
+    testWidgets('following the finger inside a row does not rebuild rows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(_menu((_) {})));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      double bottom() => tester.getBottomLeft(find.byType(McGlass)).dy;
+      final start = tester.getCenter(find.text('C'));
+      final gesture = await tester.startGesture(start);
+      await gesture.moveTo(start - const Offset(0, 19));
+      await tester.pumpAndSettle();
+      final before = bottom();
+
+      final rebuilt = <String>[];
+      debugOnRebuildDirtyWidget = (element, _) =>
+          rebuilt.add('${element.widget.runtimeType}');
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      for (var dy = -18.0; dy <= 18; dy += 6) {
+        await gesture.moveTo(start + Offset(0, dy));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      debugOnRebuildDirtyWidget = null;
+
+      expect(bottom(), greaterThan(before + 1));
+      expect(rebuilt, contains('OffsetSpringBuilder'));
+      expect(rebuilt, isNot(contains('_McPopoverMenuRow')));
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a page can cover the menu while the panel is pulled', (
+      tester,
+    ) async {
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: Scaffold(body: Center(child: _menu((_) {}))),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('A')),
+      );
+      await gesture.moveTo(const Offset(5, 5));
+      await tester.pump(const Duration(milliseconds: 50));
+      navigator.currentState!.pushReplacement<void, void>(
+        PageRouteBuilder(
+          transitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => const Text('page'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('A'), findsNothing);
+      // The old trigger is gone; its finger may still move and lift.
+      await gesture.moveTo(const Offset(5, 60));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a plain tap still selects', (tester) async {
       final selected = <String>[];
       await tester.pumpWidget(_app(_menu(selected.add)));

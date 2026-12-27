@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/mc_glass.dart';
 import '../theme/mc_scroll_edge.dart';
+import '../utils/material_strings.dart';
 import 'mc_frosted_bar.dart';
 import 'mc_glass_action_group.dart';
 import 'mc_page_header.dart';
@@ -83,18 +84,7 @@ class McAppBar extends StatelessWidget implements PreferredSizeWidget {
       style: McPlatformViewScope.barStyleOf(context),
       child: Builder(builder: _buildBar),
     );
-    // A CupertinoApp has no Material strings, which AppBar insists on.
-    return Localizations.of<MaterialLocalizations>(
-              context,
-              MaterialLocalizations,
-            ) !=
-            null
-        ? bar
-        : Localizations.override(
-            context: context,
-            delegates: const [DefaultMaterialLocalizations.delegate],
-            child: bar,
-          );
+    return withMaterialStrings(context, bar);
   }
 
   Widget _buildBar(BuildContext context) {

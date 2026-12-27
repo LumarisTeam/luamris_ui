@@ -364,4 +364,289 @@ void main() {
     expect(find.text('row 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  group('keyboard', () {
+    const keyboard = 300.0;
+
+    void setKeyboard(WidgetTester tester, double height) {
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      // As the platform does: what the keyboard covers is no longer padding.
+      final viewPadding = tester.view.viewPadding.bottom;
+      tester.view.padding = FakeViewPadding(
+        bottom: height >= viewPadding ? 0 : viewPadding - height,
+      );
+    }
+
+    Future<void> show(
+      WidgetTester tester, {
+      required WidgetBuilder builder,
+      double bottomInset = 0,
+      bool floating = true,
+      List<double> detents = const [],
+      double? maxHeight,
+      bool scrollable = false,
+      bool avoidKeyboard = true,
+    }) async {
+      late BuildContext page;
+      await tester.pumpWidget(
+        _app((context) {
+          page = context;
+          return const SizedBox();
+        }),
+      );
+      showMcBottomSheet<void>(
+        context: page,
+        bottomInset: bottomInset,
+        floating: floating,
+        detents: detents,
+        maxHeight: maxHeight,
+        scrollable: scrollable,
+        avoidKeyboard: avoidKeyboard,
+        builder: builder,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Rect surfaceRect(WidgetTester tester) =>
+        tester.getRect(find.byType(McGlass));
+
+    for (final liquid in [false, true]) {
+      testWidgets('lifts the phone sheet and limits it, liquid=$liquid', (
+        tester,
+      ) async {
+        McGlassTheme.debugLiquidSupportedOverride = liquid;
+        addTearDown(() => McGlassTheme.debugLiquidSupportedOverride = null);
+        await usePhoneSurface(tester);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+        setKeyboard(tester, 0);
+        await show(tester, builder: (_) => const SizedBox(height: 2000));
+        expect(surfaceRect(tester).top, closeTo(40, 0.01));
+        expect(surfaceRect(tester).bottom, closeTo(844 - 34 - 8, 0.01));
+
+        // While the keyboard is lower than the safe area nothing moves.
+        setKeyboard(tester, 20);
+        await tester.pump();
+        expect(surfaceRect(tester).bottom, closeTo(844 - 34 - 8, 0.01));
+
+        setKeyboard(tester, keyboard);
+        await tester.pump();
+        expect(surfaceRect(tester).top, closeTo(40, 0.01));
+        expect(surfaceRect(tester).bottom, closeTo(844 - keyboard - 8, 0.01));
+
+        setKeyboard(tester, 0);
+        await tester.pump();
+        expect(surfaceRect(tester).bottom, closeTo(844 - 34 - 8, 0.01));
+      });
+
+      testWidgets('scales detents, liquid=$liquid', (tester) async {
+        McGlassTheme.debugLiquidSupportedOverride = liquid;
+        addTearDown(() => McGlassTheme.debugLiquidSupportedOverride = null);
+        await usePhoneSurface(tester);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+        setKeyboard(tester, keyboard);
+        await show(
+          tester,
+          detents: [0.5, 0.8],
+          builder: (_) => const SizedBox.expand(),
+        );
+        const available = 844 - 40 - keyboard - 8;
+        expect(surfaceRect(tester).height, closeTo(available * 0.5, 0.01));
+        expect(surfaceRect(tester).bottom, closeTo(844 - keyboard - 8, 0.01));
+
+        await tester.fling(_grabber(), const Offset(0, -60), 1100);
+        await tester.pumpAndSettle();
+        expect(surfaceRect(tester).height, closeTo(available * 0.8, 0.01));
+        expect(surfaceRect(tester).bottom, closeTo(844 - keyboard, 0.01));
+      });
+    }
+
+    testWidgets('covers bottomInset instead of adding to it', (tester) async {
+      await usePhoneSurface(tester);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+      setKeyboard(tester, 0);
+      await show(
+        tester,
+        bottomInset: 60,
+        builder: (_) => const SizedBox(height: 100),
+      );
+      expect(surfaceRect(tester).bottom, closeTo(844 - 94, 0.01));
+
+      // Still behind the tab bar, then above it.
+      setKeyboard(tester, 70);
+      await tester.pump();
+      expect(surfaceRect(tester).bottom, closeTo(844 - 94, 0.01));
+      setKeyboard(tester, keyboard);
+      await tester.pump();
+      expect(surfaceRect(tester).bottom, closeTo(844 - keyboard, 0.01));
+    });
+
+    testWidgets('does not take the keyboard off a maxHeight that fits', (
+      tester,
+    ) async {
+      await usePhoneSurface(tester);
+      await show(
+        tester,
+        floating: false,
+        maxHeight: 400,
+        builder: (_) => const SizedBox(height: 2000),
+      );
+      final height = surfaceRect(tester).height;
+      expect(height, lessThan(844 - 40 - keyboard));
+
+      setKeyboard(tester, keyboard);
+      await tester.pump();
+      expect(surfaceRect(tester).height, height);
+      expect(surfaceRect(tester).bottom, closeTo(844 - keyboard, 0.01));
+    });
+
+    testWidgets('centers the tablet dialog above it', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await show(tester, builder: (_) => const SizedBox(height: 200));
+      expect(surfaceRect(tester).center.dy, closeTo(768 / 2, 0.01));
+
+      setKeyboard(tester, keyboard);
+      await tester.pump();
+      expect(
+        surfaceRect(tester).center.dy,
+        closeTo((768 - keyboard) / 2, 0.01),
+      );
+      expect(surfaceRect(tester).height, 200);
+    });
+
+    testWidgets('padding by viewInsets in builder is not applied twice', (
+      tester,
+    ) async {
+      await usePhoneSurface(tester);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+      setKeyboard(tester, keyboard);
+      late MediaQueryData media;
+      await show(
+        tester,
+        builder: (context) {
+          media = MediaQuery.of(context);
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: const SizedBox(key: Key('content'), height: 100),
+          );
+        },
+      );
+      expect(media.viewInsets.bottom, 0);
+      expect(media.padding.bottom, 0);
+      expect(media.viewPadding.bottom, 0);
+      expect(
+        tester.getRect(find.byKey(const Key('content'))).bottom,
+        closeTo(844 - keyboard - 8, 0.01),
+      );
+    });
+
+    for (final avoidKeyboard in [true, false]) {
+      testWidgets('does not run builder again, avoidKeyboard=$avoidKeyboard', (
+        tester,
+      ) async {
+        await usePhoneSurface(tester);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+        tester.view.padding = const FakeViewPadding(bottom: 34);
+        var builds = 0;
+        await show(
+          tester,
+          avoidKeyboard: avoidKeyboard,
+          builder: (_) {
+            builds++;
+            return const SizedBox(height: 100);
+          },
+        );
+        for (final height in [100.0, 200.0, keyboard]) {
+          setKeyboard(tester, height);
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        expect(builds, 1);
+      });
+    }
+
+    testWidgets('avoidKeyboard false leaves the keyboard to builder', (
+      tester,
+    ) async {
+      await usePhoneSurface(tester);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+      setKeyboard(tester, keyboard);
+      late MediaQueryData media;
+      await show(
+        tester,
+        avoidKeyboard: false,
+        bottomInset: 60,
+        builder: (context) {
+          media = MediaQuery.of(context);
+          return const SizedBox(height: 100);
+        },
+      );
+      expect(media.viewInsets.bottom, keyboard);
+      expect(media.viewPadding.bottom, 34);
+      expect(surfaceRect(tester).bottom, closeTo(844 - 60, 0.01));
+    });
+
+    for (final detents in [
+      const <double>[],
+      const [0.5, 0.8],
+    ]) {
+      testWidgets('keeps focus and scrolls the field into view, $detents', (
+        tester,
+      ) async {
+        await usePhoneSurface(tester);
+        final controller = TextEditingController();
+        final focusNode = FocusNode();
+        addTearDown(controller.dispose);
+        addTearDown(focusNode.dispose);
+        await show(
+          tester,
+          scrollable: true,
+          detents: detents,
+          builder: (_) => Column(
+            children: [
+              const SizedBox(height: 300),
+              CupertinoTextField(controller: controller, focusNode: focusNode),
+              const SizedBox(height: 700),
+            ],
+          ),
+        );
+        final field = find.byType(CupertinoTextField);
+        final state = tester.state(field);
+        await tester.showKeyboard(field);
+        await tester.pumpAndSettle();
+        final scrollable = tester.state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(SingleChildScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+
+        // The platform raises the keyboard over several frames.
+        for (final height in [100.0, 200.0, keyboard]) {
+          setKeyboard(tester, height);
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        final viewport = tester.getRect(find.byType(SingleChildScrollView));
+        final caretLine = tester.getRect(find.byType(EditableText));
+        expect(viewport.bottom, lessThanOrEqualTo(844 - keyboard));
+        expect(caretLine.bottom, lessThanOrEqualTo(viewport.bottom));
+        expect(caretLine.top, greaterThanOrEqualTo(viewport.top));
+        expect(focusNode.hasFocus, isTrue);
+
+        scrollable.position.jumpTo(120);
+        setKeyboard(tester, 0);
+        await tester.pumpAndSettle();
+        expect(tester.state(field), same(state));
+        expect(focusNode.hasFocus, isTrue);
+        expect(scrollable.mounted, isTrue);
+        expect(scrollable.position.pixels, 120);
+      });
+    }
+  });
 }

@@ -21,10 +21,22 @@ class NavigationDemo extends StatelessWidget {
         const _TabbedPage(),
       ),
       (
+        CupertinoIcons.tag,
+        '动态标签栏',
+        'McTabBar.controlled · 标签来自服务器',
+        const _DynamicTabsPage(),
+      ),
+      (
         CupertinoIcons.arrow_right_square,
         '页面路由 McPageRoute',
         '视差转场 · 边缘右滑返回 · 减弱动态时淡入',
         const _McPageRouteDetailDemo(),
+      ),
+      (
+        CupertinoIcons.sidebar_right,
+        '导航栏与侧边导航 McNavigationRail',
+        '窄屏底部导航栏 · 宽屏侧边导航 · 角标',
+        const _RailPage(),
       ),
       (
         CupertinoIcons.sidebar_left,
@@ -37,7 +49,7 @@ class NavigationDemo extends StatelessWidget {
       title: '页面与导航',
       navigationBarStyle: McNavigationBarStyle.compact,
       child: McSection(
-        footer: const Text('示例底部的导航栏就是 McBottomBar。'),
+        footer: const Text('示例首页底部的导航栏就是 McBottomBar。'),
         children: [
           for (final (icon, title, subtitle, page) in entries)
             McListTile(
@@ -146,6 +158,173 @@ class _TabbedPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DynamicTabsPage extends StatefulWidget {
+  const _DynamicTabsPage();
+
+  @override
+  State<_DynamicTabsPage> createState() => _DynamicTabsPageState();
+}
+
+class _DynamicTabsPageState extends State<_DynamicTabsPage> {
+  static const _fixed = ['最新', '热榜'];
+  static const _tags = ['二手书', '数码', '自行车', '宿舍好物', '求购', '失物招领'];
+
+  List<String> _labels = _fixed;
+  String _selected = _fixed.first;
+  bool _loading = false;
+
+  Future<void> _loadTags() async {
+    setState(() => _loading = true);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _labels = [..._fixed, ..._tags];
+    });
+  }
+
+  void _removeTags() => setState(() {
+    _labels = _fixed;
+    if (!_fixed.contains(_selected)) _selected = _fixed.first;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasTags = _labels.length > _fixed.length;
+    return McPageScaffold.builder(
+      title: '动态标签栏',
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(kTextTabBarHeight),
+        child: McTabBar.controlled(
+          labels: _labels,
+          selectedIndex: _labels.indexOf(_selected),
+          onSelected: (index) => setState(() => _selected = _labels[index]),
+          trailing: _loading
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: CupertinoActivityIndicator(radius: 8),
+                )
+              : null,
+        ),
+      ),
+      bodyBuilder: (context, safePadding) => ListView(
+        padding: safePadding + const EdgeInsets.all(16),
+        children: [
+          McSection(
+            footer: const Text('选中项由页面保存，不需要 TabController。'),
+            children: [
+              McListTile(title: const Text('当前标签'), trailing: Text(_selected)),
+              McListTile(
+                title: Text(hasTags ? '移除标签' : '加载标签'),
+                onTap: _loading ? null : (hasTags ? _removeTags : _loadTags),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RailPage extends StatefulWidget {
+  const _RailPage();
+
+  @override
+  State<_RailPage> createState() => _RailPageState();
+}
+
+class _RailPageState extends State<_RailPage> {
+  int _index = 0;
+  int _unread = 3;
+  bool? _showRail;
+
+  @override
+  Widget build(BuildContext context) {
+    final showRail = _showRail ?? !McResponsive.isPhone(context);
+    final items = [
+      const McBottomBarItem(
+        icon: Icon(CupertinoIcons.house),
+        selectedIcon: Icon(CupertinoIcons.house_fill),
+        label: '首页',
+      ),
+      const McBottomBarItem(
+        icon: Icon(CupertinoIcons.book),
+        selectedIcon: Icon(CupertinoIcons.book_fill),
+        label: '评价',
+        badge: '',
+        badgeSemanticLabel: '有更新',
+      ),
+      McBottomBarItem(
+        icon: const Icon(CupertinoIcons.bell),
+        selectedIcon: const Icon(CupertinoIcons.bell_fill),
+        label: '通知',
+        badge: _unread == 0 ? null : (_unread > 99 ? '99+' : '$_unread'),
+        badgeSemanticLabel: '$_unread 条未读',
+      ),
+      const McBottomBarItem(
+        icon: Icon(CupertinoIcons.person),
+        selectedIcon: Icon(CupertinoIcons.person_fill),
+        label: '我的',
+      ),
+    ];
+    void select(int index) => setState(() => _index = index);
+
+    final page = McPageScaffold(
+      title: items[_index].label,
+      navigationBarStyle: McNavigationBarStyle.compact,
+      child: McSection(
+        children: [
+          McListTile(
+            title: const Text('使用侧边导航'),
+            trailing: McSwitch(
+              value: showRail,
+              onChanged: (value) => setState(() => _showRail = value),
+            ),
+          ),
+          McListTile(
+            title: const Text('增加未读'),
+            trailing: Text('$_unread'),
+            onTap: () => setState(() => _unread += 48),
+          ),
+          McListTile(
+            title: const Text('全部已读'),
+            onTap: () => setState(() => _unread = 0),
+          ),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      extendBody: true,
+      body: showRail
+          ? Row(
+              children: [
+                McNavigationRail(
+                  items: items,
+                  selectedIndex: _index,
+                  onItemSelected: select,
+                ),
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeLeft: true,
+                    child: page,
+                  ),
+                ),
+              ],
+            )
+          : page,
+      bottomNavigationBar: showRail
+          ? null
+          : McBottomBar(
+              items: items,
+              selectedIndex: _index,
+              onItemSelected: select,
+            ),
     );
   }
 }

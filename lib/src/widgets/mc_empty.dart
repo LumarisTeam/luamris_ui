@@ -23,21 +23,31 @@ import 'mc_card.dart';
 ///   onRetry: () async { ... },
 /// );
 /// ```
+///
+/// Set [card] to false inside another card or on a full page; the content then
+/// has no padding of its own.
 class McEmpty extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String description;
+
+  /// Left out when null or empty.
+  final String? description;
   final Widget? action;
   final Future<void> Function()? onRetry;
   final String retryLabel;
 
-  /// Empty-state placeholder with icon, title, description, and optional action.
+  /// Whether to draw a glass card around the content.
+  final bool card;
+
+  /// Empty-state placeholder with icon, title, and optional description and
+  /// action.
   const McEmpty.placeholder({
     super.key,
     required this.icon,
     required this.title,
-    required this.description,
+    this.description,
     this.action,
+    this.card = true,
   }) : onRetry = null,
        retryLabel = 'Reload';
 
@@ -45,10 +55,11 @@ class McEmpty extends StatelessWidget {
   const McEmpty.retry({
     super.key,
     required this.title,
-    required this.description,
+    this.description,
     required this.onRetry,
     this.icon = CupertinoIcons.exclamationmark_triangle,
     this.retryLabel = 'Reload',
+    this.card = true,
   }) : action = null;
 
   @override
@@ -61,37 +72,35 @@ class McEmpty extends StatelessWidget {
             ? McButton.primary(onPressed: onRetry, child: Text(retryLabel))
             : null);
 
+    final description = this.description ?? '';
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(color: m.secondary, shape: BoxShape.circle),
+          child: Icon(icon, color: m.mutedForeground, size: 28),
+        ),
+        const SizedBox(height: 16),
+        Text(title, style: m.textSection, textAlign: TextAlign.center),
+        if (description.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(description, style: m.textMuted, textAlign: TextAlign.center),
+        ],
+        if (act != null) ...[const SizedBox(height: 18), act],
+      ],
+    );
+
     return SizedBox(
       width: double.infinity,
-      child: McCard.glass(
-        padding: const EdgeInsets.all(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: m.secondary,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: m.mutedForeground, size: 28),
-              ),
-              const SizedBox(height: 16),
-              Text(title, style: m.textSection, textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              Text(
-                description,
-                style: m.textMuted,
-                textAlign: TextAlign.center,
-              ),
-              if (act != null) ...[const SizedBox(height: 18), act],
-            ],
-          ),
-        ),
-      ),
+      child: card
+          ? McCard.glass(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+              child: content,
+            )
+          : content,
     );
   }
 }

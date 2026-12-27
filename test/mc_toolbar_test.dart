@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,24 @@ Widget _host(
     theme: McThemeData.materialTheme(dark ? McColors.dark : McColors.light),
     home: home,
   );
+}
+
+/// Runs [body] and returns how many [CurvedAnimation]s it left undisposed.
+Future<int> _leakedCurves(Future<void> Function() body) async {
+  final live = <Object>{};
+  void listen(ObjectEvent event) {
+    if (event.object is! CurvedAnimation) return;
+    if (event is ObjectCreated) live.add(event.object);
+    if (event is ObjectDisposed) live.remove(event.object);
+  }
+
+  FlutterMemoryAllocations.instance.addListener(listen);
+  try {
+    await body();
+  } finally {
+    FlutterMemoryAllocations.instance.removeListener(listen);
+  }
+  return live.length;
 }
 
 void main() {
@@ -440,7 +459,8 @@ void main() {
       await tester.tap(find.byIcon(CupertinoIcons.sidebar_left));
       await tester.pumpAndSettle();
       expect(controller.isVisible, isTrue);
-      expect(tester.getTopLeft(find.byType(McToolBar)).dx, 220);
+      // The spring stops within its tolerance, not exactly on the target.
+      expect(tester.getTopLeft(find.byType(McToolBar)).dx, closeTo(220, 0.01));
       await tester.pumpWidget(const SizedBox());
       controller.toggle(); // No shell listener remains after unmounting.
       expect(tester.takeException(), isNull);
@@ -472,4 +492,83 @@ void main() {
     expect(find.byIcon(CupertinoIcons.chevron_right_2), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('pull-down menu leaves no curve behind', (tester) async {
+    final leaked = await _leakedCurves(() async {
+      await tester.pumpWidget(
+        _host(
+          McToolBar(
+            actions: [
+              McToolBarPullDownButton(
+                label: '操作',
+                icon: const Icon(CupertinoIcons.ellipsis),
+                items: [McToolBarMenuItem(label: '打开', onSelected: () {})],
+              ),
+            ],
+          ),
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byIcon(CupertinoIcons.ellipsis));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('打开'));
+        await tester.pumpAndSettle();
+        expect(find.text('打开'), findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+    expect(leaked, 0);
+  });
+
+  final routes = <String, Route<void> Function(WidgetBuilder)>{
+    'McPageRoute': (builder) => McPageRoute<void>(builder: builder),
+    'McSheetRoute': (builder) => McSheetRoute<void>(builder: builder),
+  };
+  for (final MapEntry(key: name, value: route) in routes.entries) {
+    testWidgets('$name cross-fade leaves no curve behind', (tester) async {
+      final navigator = GlobalKey<NavigatorState>();
+      double opacity() => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(
+                  of: find.text('页面'),
+                  matching: find.byType(FadeTransition),
+                )
+                .last,
+          )
+          .opacity
+          .value;
+      final leaked = await _leakedCurves(() async {
+        await tester.pumpWidget(
+          CupertinoApp(
+            navigatorKey: navigator,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: McThemeData.wrap(child: child!),
+            ),
+            home: const SizedBox(),
+          ),
+        );
+        for (var i = 0; i < 2; i++) {
+          final pushed = route((_) => const Text('页面'));
+          navigator.currentState!.push(pushed);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          final animation = (pushed as ModalRoute<void>).animation!;
+          expect(animation.value, inExclusiveRange(0, 1));
+          expect(opacity(), Curves.easeOut.transform(animation.value));
+          await tester.pumpAndSettle();
+          navigator.currentState!.pop();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(animation.value, inExclusiveRange(0, 1));
+          expect(opacity(), Curves.easeIn.transform(animation.value));
+          await tester.pumpAndSettle();
+          expect(find.text('页面'), findsNothing);
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+      expect(leaked, 0);
+    });
+  }
 }

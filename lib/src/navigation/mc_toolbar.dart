@@ -710,7 +710,7 @@ class _ToolBarMenuState extends State<_ToolBarMenu> {
   }
 }
 
-class _MenuReveal extends StatelessWidget {
+class _MenuReveal extends StatefulWidget {
   const _MenuReveal({
     required this.animation,
     required this.alignment,
@@ -724,22 +724,35 @@ class _MenuReveal extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_MenuReveal> createState() => _MenuRevealState();
+}
+
+class _MenuRevealState extends State<_MenuReveal> {
+  // The route keeps one animation for as long as the menu exists.
+  late final _curved = CurvedAnimation(
+    parent: widget.animation,
+    curve: McMotion.curveE,
+    reverseCurve: McMotion.curveX,
+  );
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: McMotion.curveE,
-      reverseCurve: McMotion.curveX,
-    );
     return FadeTransition(
-      opacity: curved,
+      opacity: _curved,
       child: AnimatedBuilder(
-        animation: curved,
-        child: child,
+        animation: _curved,
+        child: widget.child,
         builder: (context, child) => Transform.translate(
-          offset: Offset(0, shift * (1 - curved.value)),
+          offset: Offset(0, widget.shift * (1 - _curved.value)),
           child: Transform.scale(
-            scale: 0.94 + 0.06 * curved.value,
-            alignment: alignment,
+            scale: 0.94 + 0.06 * _curved.value,
+            alignment: widget.alignment,
             child: child,
           ),
         ),

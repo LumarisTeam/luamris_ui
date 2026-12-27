@@ -42,6 +42,13 @@ import '../theme/mc_smooth_corners.dart';
 /// greater than zero the sheet floats above the bar. It is ignored on tablets
 /// / desktop.
 ///
+/// With [avoidKeyboard] the sheet stays above the on-screen keyboard and its
+/// available height shrinks accordingly. The keyboard covers [bottomInset] and
+/// the bottom safe area, so neither is added on top of it. The context given to
+/// [builder] then reports no bottom view inset: content that pads itself by
+/// `MediaQuery.viewInsetsOf(context).bottom` is not lifted twice. Set it to
+/// false to handle the keyboard in [builder].
+///
 /// [onClose] is invoked by the close button and defaults to popping the sheet.
 /// [closeButtonSemanticLabel] is the accessibility label used for that button.
 Future<T?> showMcBottomSheet<T>({
@@ -56,6 +63,7 @@ Future<T?> showMcBottomSheet<T>({
   EdgeInsetsGeometry? contentPadding,
   bool scrollable = false,
   double bottomInset = 0,
+  bool avoidKeyboard = true,
   VoidCallback? onClose,
   String closeButtonSemanticLabel = 'Close',
 }) {
@@ -80,7 +88,12 @@ Future<T?> showMcBottomSheet<T>({
 
   final withGlassStyle = McGlassTheme.capture(context);
 
-  Widget buildSheet(BuildContext sheetContext) {
+  // One instance for the whole route, so the keyboard does not run [builder]
+  // again and reset the variables callers declare in it.
+  final content = Builder(builder: builder);
+
+  // [barInset] is the part of [bottomInset] the keyboard does not cover.
+  Widget buildSheet(BuildContext sheetContext, double barInset) {
     final isLiquid = McGlassTheme.isLiquid(sheetContext);
     final m = sheetContext.mc;
     final isPhone = McResponsive.isPhone(sheetContext);
@@ -121,7 +134,7 @@ Future<T?> showMcBottomSheet<T>({
         : 0.0;
     final horizontalGap = isPhone && isFloating ? _floatingHorizontalGap : 0.0;
 
-    Widget sheetContent = builder(sheetContext);
+    Widget sheetContent = content;
     if (scrollable) {
       sheetContent = SingleChildScrollView(
         padding: contentPadding ?? EdgeInsets.zero,
@@ -178,7 +191,7 @@ Future<T?> showMcBottomSheet<T>({
           padding: isPhone
               ? EdgeInsets.only(
                   top: 40,
-                  bottom: reservesBottomInset ? bottomInset : 0,
+                  bottom: reservesBottomInset ? barInset : 0,
                 )
               : const EdgeInsets.symmetric(horizontal: 20),
           child: ConstrainedBox(
@@ -194,9 +207,40 @@ Future<T?> showMcBottomSheet<T>({
     );
   }
 
+  // The tree keeps one shape with and without the keyboard, so the content
+  // keeps its state, focus and scroll position.
+  Widget buildAboveKeyboard(BuildContext routeContext) {
+    final media = MediaQuery.of(routeContext);
+    final keyboard = avoidKeyboard ? media.viewInsets.bottom : 0.0;
+    final safeBottom = math.max(media.viewPadding.bottom, media.padding.bottom);
+    return Padding(
+      // Not animated: the platform reports the inset frame by frame, and a
+      // focused field scrolls into view against the final viewport.
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: MediaQuery(
+        data: media
+            .removeViewInsets(removeBottom: avoidKeyboard)
+            .copyWith(
+              padding: media.padding.copyWith(
+                bottom: math.min(
+                  media.padding.bottom,
+                  math.max(0, safeBottom - keyboard),
+                ),
+              ),
+            ),
+        child: Builder(
+          builder: (sheetContext) => buildSheet(
+            sheetContext,
+            math.max(0, bottomInset - math.max(0, keyboard - safeBottom)),
+          ),
+        ),
+      ),
+    );
+  }
+
   return showCupertinoModalPopup<T>(
     context: context,
-    builder: (_) => withGlassStyle(Builder(builder: buildSheet)),
+    builder: (_) => withGlassStyle(Builder(builder: buildAboveKeyboard)),
   );
 }
 

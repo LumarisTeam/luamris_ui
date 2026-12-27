@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- `showMcActionSheet` / `McActionSheetOption`：一次调用弹出操作表并返回所选的值，支持单选勾选、图标和危险操作。
+- `McLoading`、`McSliverCenter`：加载态，以及把加载态或空态居中在页面剩余空间里的 sliver。
+- `McMenuTile`：“标题 + 当前值 + 箭头”的选择行。
+- `McImagePickerGrid`：选图网格，按格子大小解码，删除按钮有 44pt 触控区。
+- `McNavigationRail`：平板用的窄侧栏，与 `McBottomBar` 共用 `McBottomBarItem`。
+- `McBottomBarItem.badge` / `badgeSemanticLabel`：底栏和侧栏图标的角标。
+- `McTabBar.controlled`：不需要 `TabController` 的横向滚动标签栏。
+- `McEmpty.card`：设为 `false` 去掉玻璃卡片；`description` 改为可选。
+- `McSwipeAction` 新增 `allowLeftFullSwipe` / `allowRightFullSwipe`（默认 `false`）和 `fullSwipeThreshold`：开启后滑到底松手直接执行最外侧的操作。
+- `showMcBottomSheet` 新增 `avoidKeyboard`，`McScrollEdge` 新增 `fallbackBuilder`。
+
+### Changed
+
+- `McFeedback.show*`：Toast 出现后立即返回，不再等它消失（此前超过 3 秒）；同时只显示一条，新的替换旧的，并由读屏播报。
+- `showMcBottomSheet`：默认避让键盘，`builder` 里的 `viewInsets.bottom` 为 0，此前手动加的内边距不会重复生效，可以删除。
+- `McStatusBarBlur`：毛玻璃样式下，页面静止时不再模糊，`IndexedStack` 等同时保留多个列表的页面需要各放一个；显示时各层共用一次背景读取（Impeller）。
+- `McScrollEdge`：外层没有 `Scaffold` 时始终显示；页面已经滚动或列表为 `reverse: true` 时也能正确显示。
+- `McEmpty.description` 的类型由 `String` 改为 `String?`，直接读取该字段的代码需要处理空值。
+
+### Fixed
+
+- `McCodeField`：在 `cupertino_ui` 的 `CupertinoApp` 里长按粘贴时报错。
+- `McPageScaffold`：大标题页下拉刷新结束时触发断言；`child` 不再随滚动逐帧重绘。
+- `McFeedback.confirm`：不传按钮文字时显示空白按钮。
+- `McPopoverMenu`、`McToolBarPullDownButton`、`McPageRoute` 和 `McSheetRoute`：动画对象没有释放；液态玻璃菜单里滑动时不再重建所有行。
+- `McSwipeAction`：点击其他位置时，已收起的行不再启动动画。
+- `McAnimatedButton`：键盘焦点框不再被不透明的内容挡住。
+- `McTabBar`：在没有 Material 文案的 `CupertinoApp` 里也能单独使用。
+- README 的快速上手示例无法编译。
+
 ## 0.6.2
 
 ### Fixed

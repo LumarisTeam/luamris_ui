@@ -12,7 +12,13 @@ import 'mc_glass.dart';
 /// never blurred. It stays strong over the header itself and fades out just
 /// below it, so scrolled text does not collide with the title.
 ///
-/// Must be inside a [Scaffold], whose scroll notifications it follows.
+/// Follows the scroll notifications of the enclosing [Scaffold]. Without one it
+/// cannot tell whether the page is at rest and is always shown, so that text
+/// under the clock stays legible.
+///
+/// Follows one page at a time. When several lists are kept alive, as in an
+/// [IndexedStack], give each its own edge inside its own [Scaffold] or
+/// [ScrollNotificationObserver].
 class McScrollEdge extends StatefulWidget {
   const McScrollEdge({
     super.key,
@@ -20,6 +26,7 @@ class McScrollEdge extends StatefulWidget {
     this.maxSigma = 16,
     this.fallback = const SizedBox.expand(),
     this.hideFallbackAtRest = false,
+    this.fallbackBuilder,
   });
 
   /// Page color the content fades into. Defaults to the scaffold background.
@@ -33,6 +40,11 @@ class McScrollEdge extends StatefulWidget {
   /// When true, [fallback] stays absent until content scrolls under the edge,
   /// avoiding backdrop blur bleeding upward from large titles at rest.
   final bool hideFallbackAtRest;
+
+  /// Replaces [fallback] with one that fades itself, given a progress above 0
+  /// and up to 1; it is absent at rest. Needed for several [BackdropFilter]s:
+  /// fading them together with an [Opacity] stops the blur.
+  final Widget Function(BuildContext context, double progress)? fallbackBuilder;
 
   @override
   State<McScrollEdge> createState() => _McScrollEdgeState();
@@ -52,6 +64,10 @@ class _McScrollEdgeState extends State<McScrollEdge> {
     if (observer == _observer) return;
     _observer?.removeListener(_onScroll);
     _observer = observer?..addListener(_onScroll);
+    // A list that was scrolled before this mounted sends no notification.
+    if (observer != null) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _findScrolled());
+    }
   }
 
   @override
@@ -67,18 +83,43 @@ class _McScrollEdgeState extends State<McScrollEdge> {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        _update(notification);
+        _update(notification.metrics, notification.context);
       });
     } else {
-      _update(notification);
+      _update(notification.metrics, notification.context);
     }
   }
 
-  void _update(ScrollNotification notification) {
+  void _findScrolled() {
+    final observer = _observer;
+    if (!mounted || observer == null || !observer.mounted) return;
+    void visit(Element element) {
+      if (_visible) return;
+      if (element case StatefulElement(state: final ScrollableState list)
+          when list.position.axis == Axis.vertical) {
+        // Covered routes and hidden tabs stay in the tree.
+        if (list.position.hasContentDimensions &&
+            TickerMode.getValuesNotifier(element).value.enabled) {
+          _update(list.position, list.notificationContext);
+        }
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    observer.context.visitChildElements(visit);
+  }
+
+  void _update(ScrollMetrics metrics, BuildContext? source) {
     if (!mounted) return;
-    final metrics = notification.metrics;
+    // A reversed list, such as a chat, ends at the header.
+    final hidden = metrics.axisDirection == AxisDirection.up
+        ? metrics.extentAfter
+        : metrics.extentBefore;
+    final visible = hidden > 1;
+    if (visible == _visible) return;
+
     // Lists that start below the header never scroll under it.
-    final source = notification.context;
     if (source == null || !source.mounted) return;
     final list = source.findRenderObject();
     final own = context.findRenderObject();
@@ -90,28 +131,32 @@ class _McScrollEdgeState extends State<McScrollEdge> {
     final edgeBottom = own.localToGlobal(Offset(0, own.size.height)).dy;
     if (listTop >= edgeBottom - 1) return;
 
-    final visible = metrics.extentBefore > 1;
-    if (visible != _visible) setState(() => _visible = visible);
+    setState(() => _visible = visible);
   }
 
   @override
   Widget build(BuildContext context) {
+    final end = _visible || _observer == null ? 1.0 : 0.0;
     if (!McGlassTheme.isLiquid(context)) {
-      if (!widget.hideFallbackAtRest) return widget.fallback;
+      final fallbackBuilder = widget.fallbackBuilder;
+      if (fallbackBuilder == null && !widget.hideFallbackAtRest) {
+        return widget.fallback;
+      }
       return IgnorePointer(
         child: TweenAnimationBuilder<double>(
-          tween: Tween(end: _visible ? 1 : 0),
+          tween: Tween(end: end),
           duration: const Duration(milliseconds: 180),
           builder: (context, t, _) => t == 0
               ? const SizedBox.expand()
-              : Opacity(opacity: t, child: widget.fallback),
+              : fallbackBuilder?.call(context, t) ??
+                    Opacity(opacity: t, child: widget.fallback),
         ),
       );
     }
     final tint = widget.color ?? Theme.of(context).scaffoldBackgroundColor;
     return IgnorePointer(
       child: TweenAnimationBuilder<double>(
-        tween: Tween(end: _visible ? 1 : 0),
+        tween: Tween(end: end),
         duration: const Duration(milliseconds: 180),
         builder: (context, t, _) => t == 0
             ? const SizedBox.expand()

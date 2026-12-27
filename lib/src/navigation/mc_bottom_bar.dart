@@ -8,18 +8,39 @@ import '../motion/mc_haptics.dart';
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
 import '../theme/mc_glass.dart';
+import 'mc_navigation_badge.dart';
 
-/// An entry of [McBottomBar].
+/// An entry of [McBottomBar] and `McNavigationRail`.
+///
+/// ```dart
+/// McBottomBarItem(
+///   icon: const Icon(CupertinoIcons.bell),
+///   selectedIcon: const Icon(CupertinoIcons.bell_fill),
+///   label: '通知',
+///   badge: unread > 0 ? '$unread' : null,
+///   badgeSemanticLabel: '$unread 条未读',
+/// )
+/// ```
 class McBottomBarItem {
   const McBottomBarItem({
     required this.icon,
     required this.label,
     Widget? selectedIcon,
+    this.badge,
+    this.badgeSemanticLabel,
   }) : selectedIcon = selectedIcon ?? icon;
 
   final Widget icon;
   final Widget selectedIcon;
   final String label;
+
+  /// Drawn at the top end corner of the icon: an empty string as a dot, other
+  /// text in a small capsule. Keep it short, such as `99+`.
+  final String? badge;
+
+  /// Spoken after [label] instead of the text of [badge]. A dot without it is
+  /// silent. Ignored while [badge] is null.
+  final String? badgeSemanticLabel;
 }
 
 /// Tab bar for phones.
@@ -239,9 +260,21 @@ class _LiquidBottomBarState extends State<_LiquidBottomBar> {
               tabs: [
                 for (final item in widget.items)
                   GlassTab(
-                    icon: item.icon,
-                    activeIcon: item.selectedIcon,
+                    icon: McNavigationBadge(
+                      badge: item.badge,
+                      child: item.icon,
+                    ),
+                    activeIcon: McNavigationBadge(
+                      badge: item.badge,
+                      child: item.selectedIcon,
+                    ),
                     label: item.label,
+                    // GlassTab excludes the icon and the label from semantics.
+                    semanticLabel: navigationSemanticLabel(
+                      label: item.label,
+                      badge: item.badge,
+                      badgeSemanticLabel: item.badgeSemanticLabel,
+                    ),
                   ),
               ],
             ),
@@ -291,7 +324,11 @@ class _BottomBarTabState extends State<_BottomBarTab>
     final reduceMotion = McMotion.reduceMotionOf(context);
 
     return Semantics(
-      label: widget.item.label,
+      label: navigationSemanticLabel(
+        label: widget.item.label,
+        badge: widget.item.badge,
+        badgeSemanticLabel: widget.item.badgeSemanticLabel,
+      ),
       button: true,
       selected: widget.selected,
       onTap: widget.onTap,
@@ -316,9 +353,12 @@ class _BottomBarTabState extends State<_BottomBarTab>
               children: [
                 IconTheme(
                   data: IconThemeData(color: color, size: 26),
-                  child: widget.selected
-                      ? widget.item.selectedIcon
-                      : widget.item.icon,
+                  child: McNavigationBadge(
+                    badge: widget.item.badge,
+                    child: widget.selected
+                        ? widget.item.selectedIcon
+                        : widget.item.icon,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 DefaultTextStyle(

@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/cupertino.dart' as native;
 import 'package:luamris_ui/luamris_ui.dart';
 
 import 'package:example/pages/code_field_demo.dart';
@@ -27,13 +26,13 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(wrap(const CodeFieldDemo()));
-    await tester.enterText(find.byType(native.CupertinoTextField), '111111');
+    await tester.enterText(find.byType(CupertinoTextField), '111111');
     await tester.pump();
     expect(find.text('正在验证…'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 850));
     await tester.pumpAndSettle();
     expect(find.text('验证码不正确，点选任意一位即可修改。'), findsOneWidget);
-    await tester.enterText(find.byType(native.CupertinoTextField), '204861');
+    await tester.enterText(find.byType(CupertinoTextField), '204861');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 850));
     await tester.pumpAndSettle();
@@ -42,9 +41,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<native.CupertinoTextField>(
-            find.byType(native.CupertinoTextField),
-          )
+          .widget<CupertinoTextField>(find.byType(CupertinoTextField))
           .controller!
           .text,
       isEmpty,

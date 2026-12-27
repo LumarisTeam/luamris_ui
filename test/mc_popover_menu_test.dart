@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +14,27 @@ Widget _app(Widget child) {
   return MaterialApp(home: Scaffold(body: child));
 }
 
+/// Runs [body] and returns how many [CurvedAnimation]s it left undisposed.
+Future<int> _leakedCurves(Future<void> Function() body) async {
+  final live = <Object>{};
+  void listen(ObjectEvent event) {
+    if (event.object is! CurvedAnimation) return;
+    if (event is ObjectCreated) live.add(event.object);
+    if (event is ObjectDisposed) live.remove(event.object);
+  }
+
+  FlutterMemoryAllocations.instance.addListener(listen);
+  try {
+    await body();
+  } finally {
+    FlutterMemoryAllocations.instance.removeListener(listen);
+  }
+  return live.length;
+}
+
 void main() {
+  tearDown(() => McGlassTheme.debugLiquidSupportedOverride = null);
+
   for (final target in ['选项 C', '禁用项', '外部', '取消']) {
     testWidgets('drag previews and releases on $target', (tester) async {
       final selected = <String>[];
@@ -561,5 +582,88 @@ void main() {
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
     expect(states, [true, false]);
+  });
+
+  for (final liquid in [false, true]) {
+    testWidgets('leaves no curve behind, liquid=$liquid', (tester) async {
+      McGlassTheme.debugLiquidSupportedOverride = liquid;
+      final leaked = await _leakedCurves(() async {
+        await tester.pumpWidget(
+          _app(
+            Center(
+              child: McPopoverMenu<String>(
+                items: const [
+                  McPopoverMenuItem(value: 'a', label: '选项 A'),
+                  McPopoverMenuItem(value: 'b', label: '选项 B'),
+                ],
+                onSelected: (_) {},
+                child: _trigger(),
+              ),
+            ),
+          ),
+        );
+        for (var i = 0; i < 3; i++) {
+          await tester.tap(find.text('打开'));
+          await tester.pumpAndSettle();
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.text('选项 A')),
+          );
+          await gesture.moveTo(tester.getCenter(find.text('选项 B')));
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(find.text('选项 A'), findsNothing);
+        }
+        await tester.pumpWidget(const SizedBox());
+      });
+      expect(leaked, 0);
+    });
+  }
+
+  testWidgets('fades in and out on separate curves', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        Center(
+          child: McPopoverMenu<String>(
+            items: const [McPopoverMenuItem(value: 'a', label: '选项 A')],
+            onSelected: (_) {},
+            child: _trigger(),
+          ),
+        ),
+      ),
+    );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.byType(McGlass),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+
+    await tester.tap(find.text('打开'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 85));
+    expect(opacity(), closeTo(Curves.easeOutCubic.transform(0.5), 0.001));
+
+    // Closing half way leaves along the exit curve.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 22));
+    expect(opacity(), closeTo(McMotion.curveX.transform(0.3), 0.001));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 55));
+    expect(opacity(), closeTo(McMotion.curveX.transform(0.5), 0.001));
+    await tester.pumpAndSettle();
+    expect(find.text('选项 A'), findsNothing);
   });
 }

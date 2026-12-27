@@ -77,11 +77,14 @@ class McSheetRoute<T> extends CupertinoSheetRoute<T> {
     Widget child,
   ) {
     if (McMotion.reduceMotionOf(context)) {
+      // Runs on every tick, so the curve follows the current direction.
       return FadeTransition(
-        opacity: CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-          reverseCurve: Curves.easeIn,
+        opacity: animation.drive(
+          CurveTween(
+            curve: animation.status == AnimationStatus.reverse
+                ? Curves.easeIn
+                : Curves.easeOut,
+          ),
         ),
         child: child,
       );

@@ -1,6 +1,6 @@
 import 'dart:ui' show FontFeature, ImageFilter;
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../motion/mc_motion.dart';

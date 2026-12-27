@@ -10,9 +10,17 @@ import 'mc_dialog.dart';
 
 /// Toast and dialog feedback utilities.
 ///
+/// An overlay shows one toast at a time: a new one replaces the current one.
+/// The futures of the `show*` methods complete once the toast is inserted, not
+/// when it disappears.
+///
 /// Dialog capabilities live in `mc_dialog.dart` (`showMcDialog`,
 /// `showMcConfirmDialog`, `showMcInputDialog`).
 abstract final class McFeedback {
+  /// The toast on screen in each root overlay. Keys are held weakly, so a
+  /// disposed overlay is not kept alive.
+  static final Expando<OverlayEntry> _toasts = Expando();
+
   /// Show an informational toast (alias for [showInfo]).
   static Future<void> showMessage(
     BuildContext context, {
@@ -70,7 +78,8 @@ abstract final class McFeedback {
   /// Show a confirmation dialog.
   ///
   /// Returns `true` if the user confirmed, `false` if cancelled, or `null` if
-  /// dismissed.
+  /// dismissed. An empty [cancelText] or [confirmText] falls back to the default
+  /// label of [showMcConfirmDialog].
   static Future<bool?> confirm(
     BuildContext context, {
     required String message,
@@ -84,8 +93,8 @@ abstract final class McFeedback {
       context: context,
       title: title.isEmpty ? null : title,
       message: message,
-      cancelText: cancelText,
-      confirmText: confirmText,
+      cancelText: cancelText.isEmpty ? 'Cancel' : cancelText,
+      confirmText: confirmText.isEmpty ? 'OK' : confirmText,
       destructive: destructive,
       barrierDismissible: barrierDismissible,
     );
@@ -100,31 +109,36 @@ abstract final class McFeedback {
   }) async {
     final hasTitle = title != null && title.trim().isNotEmpty;
     final overlay = Overlay.of(context, rootOverlay: true);
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
     final withGlassStyle = McGlassTheme.capture(context);
 
-    final done = Completer<void>();
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => withGlassStyle(
         _McFeedbackToast(
           onDismissed: () {
-            if (entry.mounted) entry.remove();
-            if (!done.isCompleted) done.complete();
+            if (identical(_toasts[overlay], entry)) _removeToast(overlay);
           },
           message: message,
           title: hasTitle ? title.trim() : null,
           icon: icon,
           tint: tint,
-          bottomOffset: bottomInset + bottomPadding + 28,
+          bottomOffset: bottomPadding + 28,
         ),
       ),
     );
 
+    _removeToast(overlay);
     overlay.insert(entry);
-    await done.future;
+    _toasts[overlay] = entry;
+  }
+
+  static void _removeToast(OverlayState overlay) {
+    _toasts[overlay]
+      ?..remove()
+      ..dispose();
+    _toasts[overlay] = null;
   }
 }
 
@@ -144,6 +158,8 @@ class _McFeedbackToast extends StatefulWidget {
   final String? title;
   final IconData icon;
   final Color tint;
+
+  /// Distance from the bottom of the screen, or from the keyboard.
   final double bottomOffset;
   final VoidCallback onDismissed;
 
@@ -159,6 +175,11 @@ class _McFeedbackToastState extends State<_McFeedbackToast>
     vsync: this,
     duration: const Duration(milliseconds: 150),
     reverseDuration: const Duration(milliseconds: 110),
+  );
+  late final CurvedAnimation _animation = CurvedAnimation(
+    parent: _controller,
+    curve: McMotion.curveE,
+    reverseCurve: McMotion.curveX,
   );
   Timer? _timer;
   bool _started = false;
@@ -189,6 +210,7 @@ class _McFeedbackToastState extends State<_McFeedbackToast>
   @override
   void dispose() {
     _timer?.cancel();
+    _animation.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -201,80 +223,83 @@ class _McFeedbackToastState extends State<_McFeedbackToast>
   @override
   Widget build(BuildContext context) {
     final m = context.mc;
-    final animation = CurvedAnimation(
-      parent: _controller,
-      curve: McMotion.curveE,
-      reverseCurve: McMotion.curveX,
-    );
 
     return Positioned(
       left: 20,
       right: 20,
-      bottom: widget.bottomOffset,
+      // Read here, in the root overlay: sheets and scaffolds hide the keyboard
+      // from their content, and it may close while the toast is visible.
+      bottom: widget.bottomOffset + MediaQuery.viewInsetsOf(context).bottom,
       child: McGlassFadeTransition(
-        opacity: animation,
+        opacity: _animation,
         child: AnimatedBuilder(
-          animation: animation,
+          animation: _animation,
           builder: (context, child) => Transform.translate(
-            offset: Offset(0, 6 * (1 - animation.value)),
+            offset: Offset(0, 6 * (1 - _animation.value)),
             child: child,
           ),
           child: IgnorePointer(
             child: SafeArea(
               top: false,
               child: Center(
-                child: McJellyPop(
-                  from: 0.8,
-                  child: McGlass(
-                    radius: m.radiusLg,
-                    smoothCorners: false,
-                    // Toasts are dark in both themes.
-                    brightness: Brightness.dark,
-                    color: const Color(0xE61C1C1C),
-                    side: const BorderSide(color: Color(0x1AFFFFFF)),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(icon, color: tint, size: 20),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (title != null) ...[
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  excludeSemantics: true,
+                  label: title == null ? message : '$title\n$message',
+                  child: McJellyPop(
+                    from: 0.8,
+                    child: McGlass(
+                      radius: m.radiusLg,
+                      smoothCorners: false,
+                      // Toasts are dark in both themes.
+                      brightness: Brightness.dark,
+                      color: const Color(0xE61C1C1C),
+                      side: const BorderSide(color: Color(0x1AFFFFFF)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(icon, color: tint, size: 20),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (title != null) ...[
+                                    Text(
+                                      title!,
+                                      style: const TextStyle(
+                                        color: Color(0xFFFFFFFF),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.25,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                  ],
                                   Text(
-                                    title!,
+                                    message,
                                     style: const TextStyle(
                                       color: Color(0xFFFFFFFF),
                                       fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.25,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.35,
                                       decoration: TextDecoration.none,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
                                 ],
-                                Text(
-                                  message,
-                                  style: const TextStyle(
-                                    color: Color(0xFFFFFFFF),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    height: 1.35,
-                                    decoration: TextDecoration.none,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

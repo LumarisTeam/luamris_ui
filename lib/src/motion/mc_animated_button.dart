@@ -187,6 +187,8 @@ class _McAnimatedButtonState extends State<McAnimatedButton>
                 duration: duration,
                 curve: McMotion.easeOut,
                 child: DecoratedBox(
+                  // An opaque child would hide the focus border.
+                  position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(McRadii.sm),
                     border: _focused

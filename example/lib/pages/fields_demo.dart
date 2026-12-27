@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 
@@ -12,6 +14,9 @@ class _FieldsDemoState extends State<FieldsDemo> {
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
   bool _notificationsEnabled = true;
+  String? _campus;
+  final List<Uint8List> _photos = [_samplePhoto(0), _samplePhoto(1)];
+  int _nextPhoto = 2;
 
   @override
   void dispose() {
@@ -98,7 +103,42 @@ class _FieldsDemoState extends State<FieldsDemo> {
                     onChanged: (v) => setState(() => _notificationsEnabled = v),
                   ),
                 ),
+                McMenuTile<String>(
+                  title: const Text('所在校区'),
+                  placeholder: '请选择',
+                  items: const [
+                    McPopoverMenuItem(value: 'yanta', label: '雁塔校区'),
+                    McPopoverMenuItem(value: 'caotang', label: '草堂校区'),
+                    McPopoverMenuItem(value: 'huaqing', label: '华清学院'),
+                  ],
+                  selectedValue: _campus,
+                  onSelected: (value) => setState(() => _campus = value),
+                ),
+                McMenuTile<int>(
+                  title: const Text('学期'),
+                  placeholder: '正在加载',
+                  loading: true,
+                  items: const [],
+                  onSelected: (_) {},
+                ),
               ],
+            ),
+
+            const SizedBox(height: McSpacing.xl),
+
+            McSectionHeader(title: Text('问题截图 ${_photos.length}/4')),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: McSpacing.md),
+              child: McImagePickerGrid(
+                images: [for (final photo in _photos) MemoryImage(photo)],
+                maxCount: 4,
+                onAdd: () =>
+                    setState(() => _photos.add(_samplePhoto(_nextPhoto++))),
+                onRemove: (index) => setState(() => _photos.removeAt(index)),
+                addLabel: '添加图片',
+                addSemanticLabel: '添加图片',
+                removeSemanticLabel: '移除图片',
+              ),
             ),
 
             const SizedBox(height: McSpacing.xl),
@@ -160,4 +200,27 @@ class _FieldsDemoState extends State<FieldsDemo> {
     if (value != _passwordController.text) return '两次输入的密码不一致';
     return null;
   }
+}
+
+/// A tiny 2x2 bitmap in place of a picked photo.
+Uint8List _samplePhoto(int index) {
+  final color = HSVColor.fromAHSV(1, index * 67 % 360, 0.55, 0.95).toColor();
+  final header = ByteData(54)
+    ..setUint16(0, 0x424D)
+    ..setUint32(2, 70, Endian.little)
+    ..setUint32(10, 54, Endian.little)
+    ..setUint32(14, 40, Endian.little)
+    ..setInt32(18, 2, Endian.little)
+    ..setInt32(22, 2, Endian.little)
+    ..setUint16(26, 1, Endian.little)
+    ..setUint16(28, 24, Endian.little);
+  List<int> pixel(double shade) => [
+    for (final channel in [color.b, color.g, color.r])
+      (channel * shade * 255).round(),
+  ];
+  return Uint8List.fromList([
+    ...header.buffer.asUint8List(),
+    ...pixel(0.6), ...pixel(0.75), 0, 0, //
+    ...pixel(0.85), ...pixel(1), 0, 0,
+  ]);
 }

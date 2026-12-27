@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,23 +14,31 @@ Widget _bar({
   List<String> labels = const ['首页', '课表', '成绩', '我的'],
   double textScale = 1,
   Widget? body,
+  TextDirection textDirection = TextDirection.ltr,
+  List<String?> badges = const [null, null, null, null],
+  List<String?> badgeLabels = const [null, null, null, null],
 }) => MaterialApp(
   theme: McThemeData.materialTheme(colors),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context)
         .copyWith(textScaler: TextScaler.linear(textScale)),
-    child: McGlassTheme(style: style, child: child!),
+    child: Directionality(
+      textDirection: textDirection,
+      child: McGlassTheme(style: style, child: child!),
+    ),
   ),
   home: Scaffold(
     extendBody: true,
     body: body,
     bottomNavigationBar: McBottomBar(
       items: [
-        for (final label in labels)
+        for (final (index, label) in labels.indexed)
           McBottomBarItem(
             icon: const Icon(CupertinoIcons.book),
             selectedIcon: const Icon(CupertinoIcons.book_fill),
             label: label,
+            badge: badges.elementAtOrNull(index),
+            badgeSemanticLabel: badgeLabels.elementAtOrNull(index),
           ),
       ],
       selectedIndex: selectedIndex,
@@ -276,4 +286,130 @@ void main() {
     final normal = await iconHeight(1);
     expect(await iconHeight(3), closeTo(normal, 1));
   });
+
+  for (final style in McGlassStyle.values) {
+    testWidgets('$style announces badges once, after the label', (
+      tester,
+    ) async {
+      _phone(tester);
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _bar(
+          style: style,
+          onItemSelected: (_) {},
+          badges: const ['3', '12', '', ''],
+          badgeLabels: const [null, '12 条未读', null, '有更新'],
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['首页\n3', '课表\n12 条未读', '成绩', '我的\n有更新']) {
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+      // Nothing else in the tree mentions the badge.
+      expect(find.bySemanticsLabel(RegExp('3|12|更新')), findsNWidgets(3));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('首页\n3')),
+        isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+      );
+      handle.dispose();
+    });
+
+    for (final direction in TextDirection.values) {
+      testWidgets('$style badges leave the layout alone in $direction', (
+        tester,
+      ) async {
+        _phone(tester, width: 320);
+        Future<List<Rect>> layout(List<String?> badges) async {
+          await tester.pumpWidget(
+            _bar(
+              style: style,
+              textScale: 2,
+              textDirection: direction,
+              badges: badges,
+              onItemSelected: (_) {},
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          return [
+            for (final finder in [
+              find.byIcon(CupertinoIcons.book),
+              find.byIcon(CupertinoIcons.book_fill),
+              for (final label in ['首页', '课表', '成绩', '我的']) find.text(label),
+            ])
+              for (final element in finder.evaluate())
+                tester.getRect(find.byWidget(element.widget).first),
+          ];
+        }
+
+        final plain = await layout(const [null, null, null, null]);
+        expect(await layout(const ['99+', '', '1', '99+']), plain);
+
+        // At the end of the icon, whichever side that is.
+        final badge = tester.getCenter(find.text('1').first).dx;
+        final label = tester.getCenter(find.text('成绩').first).dx;
+        expect(
+          badge,
+          direction == TextDirection.ltr ? greaterThan(label) : lessThan(label),
+        );
+      });
+    }
+
+    for (final colors in [McColors.light, McColors.dark]) {
+      testWidgets('$style paints badges untinted in ${colors.brightness}', (
+        tester,
+      ) async {
+        _phone(tester);
+        await tester.pumpWidget(
+          RepaintBoundary(
+            child: _bar(
+              style: style,
+              colors: colors,
+              badges: const ['', '', '8', null],
+              onItemSelected: (_) {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byType(RepaintBoundary).first,
+        );
+        final (:width, :bytes) = (await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawStraightRgba,
+          );
+          return (width: image.width, bytes: data!);
+        }))!;
+        Color pixel(Offset at) {
+          final i = (at.dy.round() * width + at.dx.round()) * 4;
+          return Color.fromARGB(
+            bytes.getUint8(i + 3),
+            bytes.getUint8(i),
+            bytes.getUint8(i + 1),
+            bytes.getUint8(i + 2),
+          );
+        }
+
+        // Selected and unselected dot.
+        for (final icon in [
+          find.byIcon(CupertinoIcons.book_fill).first,
+          find
+              .byIcon(CupertinoIcons.book)
+              .at(style == McGlassStyle.liquid ? 1 : 0),
+        ]) {
+          expect(
+            pixel(tester.getRect(icon).topRight + const Offset(-1, 2)),
+            colors.destructive,
+          );
+        }
+        // Left of the digit, inside the capsule.
+        final digit = tester.getRect(find.text('8').first);
+        expect(
+          pixel(digit.centerLeft - const Offset(2, 0)),
+          colors.destructive,
+        );
+      });
+    }
+  }
 }

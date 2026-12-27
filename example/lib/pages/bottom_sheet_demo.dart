@@ -1,8 +1,15 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 
-class BottomSheetDemo extends StatelessWidget {
+class BottomSheetDemo extends StatefulWidget {
   const BottomSheetDemo({super.key});
+
+  @override
+  State<BottomSheetDemo> createState() => _BottomSheetDemoState();
+}
+
+class _BottomSheetDemoState extends State<BottomSheetDemo> {
+  String _appearance = '跟随系统';
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +39,10 @@ class BottomSheetDemo extends StatelessWidget {
               McButton.secondary(
                 onPressed: () => _showActionSheet(context),
                 child: const Text('打开操作表'),
+              ),
+              McButton.secondary(
+                onPressed: () => _showPostActions(context),
+                child: const Text('打开帖子操作'),
               ),
             ],
           ),
@@ -126,26 +137,44 @@ class BottomSheetDemo extends StatelessWidget {
     );
   }
 
-  void _showActionSheet(BuildContext context) {
-    showCupertinoModalPopup<void>(
+  Future<void> _showPostActions(BuildContext context) async {
+    final action = await showMcActionSheet(
       context: context,
-      builder: (context) => McActionSheet(
-        title: const Text('外观'),
-        message: const Text('选择应用的显示模式'),
-        actions: [
-          for (final label in const ['跟随系统', '浅色', '深色'])
-            McActionSheetAction(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(label),
-            ),
-        ],
-        cancelButton: McActionSheetAction(
-          isDefaultAction: true,
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+      title: '帖子',
+      message: '选择要执行的操作',
+      cancelText: '取消',
+      options: const [
+        McActionSheetOption(
+          value: '已分享',
+          label: '分享',
+          icon: CupertinoIcons.share,
         ),
-      ),
+        McActionSheetOption(
+          value: '已删除',
+          label: '删除',
+          icon: CupertinoIcons.trash,
+          isDestructive: true,
+        ),
+      ],
     );
+    if (action != null && context.mounted) {
+      McFeedback.showSuccess(context, message: action);
+    }
+  }
+
+  Future<void> _showActionSheet(BuildContext context) async {
+    final selected = await showMcActionSheet(
+      context: context,
+      title: '外观',
+      message: '选择应用的显示模式',
+      cancelText: '取消',
+      selectedValue: _appearance,
+      options: [
+        for (final label in const ['跟随系统', '浅色', '深色'])
+          McActionSheetOption(value: label, label: label),
+      ],
+    );
+    if (selected != null && mounted) setState(() => _appearance = selected);
   }
 
   void _showDetentSheet(BuildContext context) {

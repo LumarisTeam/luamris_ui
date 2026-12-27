@@ -73,8 +73,10 @@ class McFrostedBar extends StatelessWidget {
 /// Progressive blur over the status bar, for pages without a fixed app bar
 /// whose content scrolls right under the clock.
 ///
-/// With Liquid Glass it is a [McScrollEdge]; otherwise stacked blur layers and a
-/// gradient of the page color.
+/// With Liquid Glass it is a [McScrollEdge]; otherwise bands of blur and a
+/// gradient of the page color. Both are absent until content scrolls under the
+/// status bar. Several lists that are kept alive each need their own; see
+/// [McScrollEdge].
 class McStatusBarBlur extends StatelessWidget {
   const McStatusBarBlur({
     super.key,
@@ -86,14 +88,16 @@ class McStatusBarBlur extends StatelessWidget {
   /// Extra height below the status bar for the fade.
   static const double defaultExtraExtent = 28.0;
 
-  /// Height share and blur radius of each layer. All start at the top, so the
-  /// blur gets stronger towards it.
-  static const List<({double fraction, double sigma})> _blurLayers = [
-    (fraction: 1.00, sigma: 1.5),
-    (fraction: 0.82, sigma: 2.5),
-    (fraction: 0.66, sigma: 4.0),
-    (fraction: 0.50, sigma: 5.5),
-    (fraction: 0.34, sigma: 7.0),
+  /// Height share and blur radius of the bands, from the top down.
+  ///
+  /// The bands share one backdrop read, so they must not overlap: each one
+  /// blurs the page itself, not the result of another band.
+  static const List<({int flex, double sigma})> _blurBands = [
+    (flex: 34, sigma: 10.2),
+    (flex: 16, sigma: 7.4),
+    (flex: 16, sigma: 5.0),
+    (flex: 16, sigma: 2.9),
+    (flex: 18, sigma: 1.5),
   ];
 
   final double? height;
@@ -121,46 +125,53 @@ class McStatusBarBlur extends StatelessWidget {
             ? height ?? topPadding
             : resolvedHeight,
         width: double.infinity,
-        child: McScrollEdge(
-          color: tint,
-          fallback: Stack(
-            fit: StackFit.expand,
-            children: [
-              for (final layer in _blurLayers)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: resolvedHeight * layer.fraction,
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(
-                        sigmaX: layer.sigma,
-                        sigmaY: layer.sigma,
-                      ),
-                      child: const ColoredBox(color: Colors.transparent),
-                    ),
-                  ),
-                ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.45, 0.78, 1.0],
-                    colors: [
-                      tint.withValues(alpha: 0.86),
-                      tint.withValues(alpha: 0.62),
-                      tint.withValues(alpha: 0.22),
-                      tint.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+        // Outside of the fade, because every new group gets a new key.
+        child: BackdropGroup(
+          child: McScrollEdge(
+            color: tint,
+            fallbackBuilder: (context, t) => _buildFrosted(tint, t),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildFrosted(Color tint, double t) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final band in _blurBands)
+            Expanded(
+              flex: band.flex,
+              child: ClipRect(
+                child: BackdropFilter.grouped(
+                  filter: ImageFilter.blur(
+                    sigmaX: band.sigma * t,
+                    sigmaY: band.sigma * t,
+                  ),
+                  child: const ColoredBox(color: Colors.transparent),
+                ),
+              ),
+            ),
+        ],
+      ),
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0.0, 0.45, 0.78, 1.0],
+            colors: [
+              tint.withValues(alpha: 0.86 * t),
+              tint.withValues(alpha: 0.62 * t),
+              tint.withValues(alpha: 0.22 * t),
+              tint.withValues(alpha: 0.0),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }

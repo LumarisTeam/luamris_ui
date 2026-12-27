@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,16 @@ Widget _rows(int count) => Column(
     for (var i = 0; i < count; i++) SizedBox(height: 60, child: Text('row $i')),
   ],
 );
+
+class _PaintCounter extends CustomPainter {
+  int count = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) => count++;
+
+  @override
+  bool shouldRepaint(_PaintCounter oldDelegate) => false;
+}
 
 double _inlineTitleOpacity(WidgetTester tester) => tester
     .widget<AnimatedOpacity>(
@@ -100,27 +111,89 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('large-title frosted backdrop stays hidden at rest and appears on scroll', (
-    tester,
-  ) async {
+  testWidgets(
+    'large-title frosted backdrop stays hidden at rest and appears on scroll',
+    (tester) async {
+      await _pump(
+        tester,
+        McGlassTheme(
+          style: McGlassStyle.frosted,
+          child: McPageScaffold(title: 'Courses', child: _rows(30)),
+        ),
+      );
+      expect(find.byType(McFrostedBar), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(find.byType(McFrostedBar), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsOneWidget);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 240));
+      await tester.pumpAndSettle();
+      expect(find.byType(McFrostedBar), findsNothing);
+    },
+  );
+
+  testWidgets('scrolling does not repaint the content', (tester) async {
+    final painter = _PaintCounter();
     await _pump(
       tester,
-      McGlassTheme(
-        style: McGlassStyle.frosted,
-        child: McPageScaffold(title: 'Courses', child: _rows(30)),
+      McPageScaffold(
+        title: 'Courses',
+        child: CustomPaint(painter: painter, size: const Size(100, 3000)),
       ),
     );
-    expect(find.byType(McFrostedBar), findsNothing);
-    expect(find.byType(BackdropFilter), findsNothing);
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
     await tester.pumpAndSettle();
-    expect(find.byType(McFrostedBar), findsOneWidget);
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(painter.count, 1);
 
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 240));
-    await tester.pumpAndSettle();
-    expect(find.byType(McFrostedBar), findsNothing);
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    for (final offset in [20.0, 200.0, 900.0]) {
+      position.jumpTo(offset);
+      await tester.pump();
+    }
+    expect(painter.count, 1);
+  });
+
+  testWidgets('content may paint outside of its bounds', (tester) async {
+    final boundary = GlobalKey();
+    const red = Color(0xFFFF0000);
+    await _pump(
+      tester,
+      RepaintBoundary(
+        key: boundary,
+        child: const McPageScaffold(
+          padding: EdgeInsets.all(40),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              boxShadow: [BoxShadow(color: red, spreadRadius: 20)],
+            ),
+            child: SizedBox(width: 310, height: 100),
+          ),
+        ),
+      ),
+    );
+
+    final pixels = await tester.runAsync(() async {
+      final image = await tester
+          .renderObject<RenderRepaintBoundary>(find.byKey(boundary))
+          .toImage();
+      final data = await image.toByteData();
+      image.dispose();
+      return data!;
+    });
+    Color at(int x, int y) {
+      final value = pixels!.getUint32((y * 390 + x) * 4);
+      return Color((value >> 8) | (value << 24));
+    }
+
+    const top = _top + 40;
+    expect(at(195, top.toInt() - 10), red);
+    expect(at(30, top.toInt() + 50), red);
+    expect(at(195, top.toInt() + 110), red);
+    expect(at(10, top.toInt() + 50), isNot(red));
   });
 
   testWidgets('a jump far down also collapses the large title', (tester) async {
@@ -132,6 +205,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(_inlineTitleOpacity(tester), 1);
   });
+
+  testWidgets('a refresh that ends does not read sizes during layout', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      McPageScaffold(
+        title: 'Courses',
+        onRefresh: () => Future<void>.delayed(const Duration(seconds: 1)),
+        child: const SizedBox(height: 100),
+      ),
+    );
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, 300),
+      1000,
+    );
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_inlineTitleOpacity(tester), 0);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('pulling down shows the spinner below the bar and refreshes', (
     tester,

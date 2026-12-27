@@ -45,8 +45,45 @@ class EmptyDemo extends StatelessWidget {
               child: const Text('创建课表'),
             ),
           ),
+
+          const SizedBox(height: 24),
+          const McSectionHeader(title: Text('无卡片、无说明')),
+          const McCard.flat(
+            child: McEmpty.placeholder(
+              icon: CupertinoIcons.search,
+              title: '没有搜索结果',
+              card: false,
+            ),
+          ),
+
+          const SizedBox(height: 24),
+          const McSectionHeader(title: Text('Loading 加载状态 McLoading')),
+          const McCard.flat(
+            child: Center(
+              child: McLoading(title: '正在加载', message: '首次加载需要几秒钟'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const McCard.flat(child: McLoading(title: '正在同步', compact: true)),
+          const SizedBox(height: 12),
+          McButton.secondary(
+            onPressed: () => Navigator.of(context).push(
+              McPageRoute<void>(builder: (_) => const _CenteredLoadingPage()),
+            ),
+            child: const Text('整页居中 McSliverCenter'),
+          ),
         ],
       ),
     );
   }
+}
+
+class _CenteredLoadingPage extends StatelessWidget {
+  const _CenteredLoadingPage();
+
+  @override
+  Widget build(BuildContext context) => const McPageScaffold(
+    title: '消息',
+    slivers: [McSliverCenter(child: McLoading(title: '正在加载'))],
+  );
 }

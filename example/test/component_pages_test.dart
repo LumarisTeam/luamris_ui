@@ -3,6 +3,8 @@ import 'package:example/pages/bottom_sheet_demo.dart';
 import 'package:example/pages/buttons_demo.dart';
 import 'package:example/pages/cards_demo.dart';
 import 'package:example/pages/controls_demo.dart';
+import 'package:example/pages/empty_demo.dart';
+import 'package:example/pages/fields_demo.dart';
 import 'package:example/pages/navigation_demo.dart';
 import 'package:example/pages/popover_menu_demo.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +24,8 @@ void main() {
       ButtonsDemo(),
       CardsDemo(),
       ControlsDemo(),
+      EmptyDemo(),
+      FieldsDemo(),
       NavigationDemo(),
       PopoverMenuDemo(),
     ]) {

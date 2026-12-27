@@ -35,13 +35,14 @@ class McSwipeActionItem {
 /// [rightActions] appear on the physical right when swiping left, including in
 /// RTL layouts.
 ///
-/// Similar to SwiftUI's `swipeActions(allowsFullSwipe:)`, dragging past
+/// A swipe only reveals the buttons. Set [allowLeftFullSwipe] or
+/// [allowRightFullSwipe] to also run an action by swiping all the way, similar
+/// to SwiftUI's `swipeActions(allowsFullSwipe:)`: dragging past
 /// [fullSwipeThreshold] of the row width arms the outermost action
 /// (`leftActions.first` on the left, `rightActions.last` on the right), expands
 /// it across the revealed area with haptic feedback, and executes it on
-/// release. Set [allowLeftFullSwipe] or [allowRightFullSwipe] to `false` to
-/// restrict a side to reveal-only. The caller owns business state and deletion
-/// confirmation. Use a stable key when placing this widget in a changing list.
+/// release. The caller owns business state and deletion confirmation. Use a
+/// stable key when placing this widget in a changing list.
 class McSwipeAction extends StatefulWidget {
   const McSwipeAction({
     super.key,
@@ -50,8 +51,8 @@ class McSwipeAction extends StatefulWidget {
     this.rightActions = const [],
     this.enabled = true,
     this.actionWidth = 80,
-    this.allowLeftFullSwipe = true,
-    this.allowRightFullSwipe = true,
+    this.allowLeftFullSwipe = false,
+    this.allowRightFullSwipe = false,
     this.fullSwipeThreshold = 0.6,
     this.borderRadius = McRadii.cardBorder,
     this.backgroundColor,
@@ -68,15 +69,16 @@ class McSwipeAction extends StatefulWidget {
   final double actionWidth;
 
   /// Whether swiping right past [fullSwipeThreshold] directly triggers
-  /// `leftActions.first` on release. Defaults to `true` (matching SwiftUI).
+  /// `leftActions.first` on release. Defaults to `false`: the pane only opens.
   final bool allowLeftFullSwipe;
 
   /// Whether swiping left past [fullSwipeThreshold] directly triggers
-  /// `rightActions.last` on release. Defaults to `true` (matching SwiftUI).
+  /// `rightActions.last` on release. Defaults to `false`: the pane only opens.
   final bool allowRightFullSwipe;
 
   /// Fraction of the row width that must be dragged to arm a full-swipe
-  /// trigger. Always requires dragging past the revealed action pane.
+  /// trigger. Always requires dragging past the revealed action pane. Unused on
+  /// a side that does not allow full swipe.
   final double fullSwipeThreshold;
 
   final BorderRadiusGeometry borderRadius;
@@ -154,6 +156,8 @@ class _McSwipeActionState extends State<McSwipeAction>
   }
 
   void _close() {
+    // Every row hears every outside tap, so a closed one must stay idle.
+    if (_position.value.abs() < 0.5 && !_position.isAnimating) return;
     _armedSide = 0;
     _settle(0);
     if (_position.value.abs() < 0.5) {

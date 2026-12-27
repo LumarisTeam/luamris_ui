@@ -16,6 +16,7 @@ class ListTilesDemo extends StatelessWidget {
         children: [
           const McSectionHeader(title: Text('左右滑动 McSwipeAction')),
           McSwipeAction(
+            allowLeftFullSwipe: true,
             leftActions: [
               McSwipeActionItem(
                 label: '已读',
@@ -40,7 +41,7 @@ class ListTilesDemo extends StatelessWidget {
             child: McListTile(
               leading: const McAvatar(name: '通知', size: 40),
               title: const Text('校园活动提醒'),
-              subtitle: const Text('右滑到底已读，左滑收藏或滑到底直接删除'),
+              subtitle: const Text('右滑到底标记已读，左滑显示收藏和删除'),
               onTap: () => _showToast(context, '打开通知'),
             ),
           ),

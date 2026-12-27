@@ -1,9 +1,72 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show ProgressiveBlur;
 import 'package:luamris_ui/luamris_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// A page that scrolls under a 59pt status bar.
+Widget _statusBarPage({
+  bool blur = true,
+  bool reverse = false,
+  bool scaffold = true,
+  double listTop = 0,
+  Widget Function(Widget list)? wrapList,
+}) {
+  final list = ListView(
+    reverse: reverse,
+    padding: EdgeInsets.zero,
+    children: const [SizedBox(height: 3000)],
+  );
+  final body = Stack(
+    children: [
+      Positioned.fill(top: listTop, child: wrapList?.call(list) ?? list),
+      if (blur)
+        const Positioned(top: 0, left: 0, right: 0, child: McStatusBarBlur()),
+    ],
+  );
+  return MaterialApp(
+    home: MediaQuery(
+      data: const MediaQueryData(padding: EdgeInsets.only(top: 59)),
+      child: scaffold ? Scaffold(body: body) : body,
+    ),
+  );
+}
+
+ScrollPosition _position(WidgetTester tester) =>
+    tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+/// Filters with the same key read the backdrop once; the others read it each.
+int _backdropReads(WidgetTester tester) {
+  final keys = tester.layers.whereType<BackdropFilterLayer>().map(
+    (layer) => layer.backdropKey,
+  );
+  return keys.nonNulls.toSet().length + keys.where((key) => key == null).length;
+}
+
+/// Counts how often a position inside it is converted to the screen.
+class _TransformCounter extends SingleChildRenderObjectWidget {
+  const _TransformCounter({super.child});
+
+  @override
+  _RenderTransformCounter createRenderObject(BuildContext context) =>
+      _RenderTransformCounter();
+}
+
+class _RenderTransformCounter extends RenderProxyBox {
+  int count = 0;
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) {
+    count++;
+    super.applyPaintTransform(child, transform);
+  }
+}
+
 void main() {
+  tearDown(() => McGlassTheme.debugLiquidSupportedOverride = null);
+
   testWidgets('show cupertino back button when route can pop', (
     WidgetTester tester,
   ) async {
@@ -68,38 +131,140 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
-  testWidgets('render progressive blur when top padding is positive', (
-    WidgetTester tester,
+  testWidgets('status bar blur is absent until content scrolls under it', (
+    tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: MediaQuery(
-          data: MediaQueryData(padding: EdgeInsets.only(top: 59)),
-          child: Scaffold(
-            body: Stack(
-              children: [
-                SizedBox.expand(),
-                Positioned(top: 0, left: 0, right: 0, child: McStatusBarBlur()),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.byType(McStatusBarBlur), findsOneWidget);
-    expect(find.byType(BackdropFilter), findsNWidgets(5));
-    expect(
-      find.descendant(
-        of: find.byType(McStatusBarBlur),
-        matching: find.byType(IgnorePointer),
-      ),
-      findsOneWidget,
-    );
+    await tester.pumpWidget(_statusBarPage());
+    await tester.pumpAndSettle();
     expect(
       tester.getSize(find.byType(McStatusBarBlur)).height,
       59 + McStatusBarBlur.defaultExtraExtent,
     );
+    expect(_backdropReads(tester), 0);
+
+    _position(tester).jumpTo(200);
+    await tester.pumpAndSettle();
+    expect(_backdropReads(tester), inInclusiveRange(1, 2));
+
+    _position(tester).jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(_backdropReads(tester), 0);
+  });
+
+  testWidgets('status bar blur gets stronger towards the top', (tester) async {
+    await tester.pumpWidget(_statusBarPage());
+    _position(tester).jumpTo(200);
+    await tester.pumpAndSettle();
+
+    final filters = find.byType(BackdropFilter);
+    final sigmas = [
+      for (final filter in tester.widgetList<BackdropFilter>(filters))
+        double.parse(
+          RegExp(r'blur\(([\d.]+)').firstMatch('${filter.filter}')!.group(1)!,
+        ),
+    ];
+    expect(sigmas.first, closeTo(10, 0.5));
+    expect(sigmas.last, lessThan(2));
+    // Filters that share a read do not blur each other, so they must tile.
+    var bottom = 0.0;
+    for (var i = 0; i < sigmas.length; i++) {
+      if (i > 0) expect(sigmas[i], lessThan(sigmas[i - 1]));
+      final rect = tester.getRect(filters.at(i));
+      expect(rect.top, moreOrLessEquals(bottom));
+      bottom = rect.bottom;
+    }
+    expect(bottom, 59 + McStatusBarBlur.defaultExtraExtent);
+  });
+
+  testWidgets('status bar blur fades in without an opacity layer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_statusBarPage());
+    await tester.pumpAndSettle();
+    _position(tester).jumpTo(200);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+
+    // The filters would read the empty buffer of the opacity layer.
+    expect(_backdropReads(tester), inInclusiveRange(1, 2));
+    expect(
+      find.ancestor(
+        of: find.byType(BackdropFilter),
+        matching: find.descendant(
+          of: find.byType(McStatusBarBlur),
+          matching: find.byType(Opacity),
+        ),
+      ),
+      findsNothing,
+    );
+  });
+
+  for (final liquid in [false, true]) {
+    final blur = liquid ? ProgressiveBlur : BackdropFilter;
+
+    testWidgets('status bar blur stays on without a Scaffold, liquid=$liquid', (
+      tester,
+    ) async {
+      McGlassTheme.debugLiquidSupportedOverride = liquid;
+      await tester.pumpWidget(_statusBarPage(scaffold: false));
+      await tester.pumpAndSettle();
+      expect(find.byType(blur), findsWidgets);
+    });
+
+    testWidgets('status bar blur finds a scrolled page, liquid=$liquid', (
+      tester,
+    ) async {
+      McGlassTheme.debugLiquidSupportedOverride = liquid;
+      await tester.pumpWidget(_statusBarPage(blur: false));
+      _position(tester).jumpTo(200);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(_statusBarPage());
+      await tester.pumpAndSettle();
+      expect(find.byType(blur), findsWidgets);
+    });
+
+    testWidgets('status bar blur follows a reversed list, liquid=$liquid', (
+      tester,
+    ) async {
+      McGlassTheme.debugLiquidSupportedOverride = liquid;
+      await tester.pumpWidget(_statusBarPage(reverse: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(blur), findsWidgets);
+
+      _position(tester).jumpTo(_position(tester).maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.byType(blur), findsNothing);
+    });
+  }
+
+  testWidgets('a list below the status bar blur does not show it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_statusBarPage(listTop: 200));
+    _position(tester).jumpTo(200);
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('scrolling converts positions only when the edge may change', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _statusBarPage(wrapList: (list) => _TransformCounter(child: list)),
+    );
+    await tester.pumpAndSettle();
+    final counter = tester.renderObject<_RenderTransformCounter>(
+      find.byType(_TransformCounter),
+    );
+
+    counter.count = 0;
+    _position(tester).jumpTo(200);
+    expect(counter.count, greaterThan(0));
+    await tester.pumpAndSettle();
+
+    counter.count = 0;
+    _position(tester).jumpTo(300);
+    expect(counter.count, 0);
   });
 
   testWidgets('hide progressive blur when top padding is zero', (

@@ -216,6 +216,7 @@ void main() {
       await tester.pumpWidget(
         harness(
           McSwipeAction(
+            allowLeftFullSwipe: true,
             leftActions: [
               McSwipeActionItem(
                 label: 'Read',
@@ -252,6 +253,7 @@ void main() {
       await tester.pumpWidget(
         harness(
           McSwipeAction(
+            allowRightFullSwipe: true,
             rightActions: [
               McSwipeActionItem(
                 label: 'Star',
@@ -289,6 +291,7 @@ void main() {
     await tester.pumpWidget(
       harness(
         McSwipeAction(
+          allowRightFullSwipe: true,
           rightActions: [
             McSwipeActionItem(label: 'Delete', onPressed: () => calls++),
           ],
@@ -362,6 +365,7 @@ void main() {
     await tester.pumpWidget(
       harness(
         McSwipeAction(
+          allowRightFullSwipe: true,
           rightActions: [
             McSwipeActionItem(label: 'Delete', onPressed: () => calls++),
           ],
@@ -382,5 +386,85 @@ void main() {
     expect(calls, 1);
     expect(tester.hasRunningAnimations, isFalse);
     expect(find.text('Delete'), findsNothing);
+  });
+
+  testWidgets('by default a long swipe runs nothing and leaves the pane open', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      harness(
+        McSwipeAction(
+          leftActions: [
+            McSwipeActionItem(label: 'Read', onPressed: () => calls.add('r')),
+          ],
+          rightActions: [
+            McSwipeActionItem(label: 'Delete', onPressed: () => calls.add('d')),
+          ],
+          child: const McListTile(title: Text('Row')),
+        ),
+      ),
+    );
+    final row = find.byType(McSwipeAction);
+    for (final (offset, label) in [
+      (const Offset(330, 0), 'Read'),
+      (const Offset(-330, 0), 'Delete'),
+    ]) {
+      final gesture = await tester.startGesture(tester.getCenter(row));
+      await gesture.moveBy(offset);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty);
+      expect(find.text(label), findsOneWidget);
+      expect(tester.getSize(find.text(label)).width, greaterThan(0));
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsNothing);
+    }
+  });
+
+  testWidgets('an outside tap only animates rows that are open or moving', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      harness(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 5; i++)
+              McSwipeAction(
+                rightActions: [
+                  McSwipeActionItem(label: 'Delete $i', onPressed: () {}),
+                ],
+                child: McListTile(title: Text('Row $i')),
+              ),
+          ],
+        ),
+      ),
+    );
+    const outside = Offset(20, 20);
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(outside);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    // Only the open row runs its spring.
+    await tester.drag(find.text('Row 2'), const Offset(-100, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 2'), findsOneWidget);
+    await tester.tapAt(outside);
+    expect(tester.binding.transientCallbackCount, 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 2'), findsNothing);
+
+    // A row still on its way open turns back.
+    await tester.drag(find.text('Row 3'), const Offset(-60, 0));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.tapAt(outside);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 3'), findsNothing);
   });
 }

@@ -278,6 +278,10 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
 
   /// How far the finger pulls the panel along.
   Offset _dragStretch = Offset.zero;
+
+  /// Bumped when only [_dragStretch] changed, so that following the finger does
+  /// not rebuild the rows.
+  final ValueNotifier<int> _stretchRevision = ValueNotifier(0);
   int? _selectionPointer;
   Offset? _pointerStart;
   bool _dragging = false;
@@ -355,7 +359,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
                   McMotion.rubberBand(outside.distance, _maxDragStretch);
     if (stretch == _dragStretch) return;
     _dragStretch = stretch;
-    _entry?.markNeedsBuild();
+    _stretchRevision.value++;
   }
 
   void _endDrag() {
@@ -471,6 +475,7 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
     _controller.dispose();
     _geometryController.dispose();
     _rowsController.dispose();
+    _stretchRevision.dispose();
     _triggerFocus.dispose();
     _menuFocus.dispose();
     super.dispose();
@@ -873,28 +878,35 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
 
   Widget _buildOverlay(BuildContext overlayContext) {
     final geometry = _geometry!;
-    final animation = CurvedAnimation(
-      parent: _controller,
-      curve: widget.animationCurve,
-      reverseCurve: _exitCurve,
+    // Opening and closing both rebuild the overlay, so the curve is current.
+    final animation = _controller.drive(
+      CurveTween(
+        curve: _controller.status == AnimationStatus.reverse
+            ? _exitCurve
+            : widget.animationCurve,
+      ),
     );
     Widget panel = _buildPanel(overlayContext, geometry);
     if (_liquid && !_instant) {
-      panel = OffsetSpringBuilder(
-        value: _dragStretch,
-        spring: _dragStretch == Offset.zero
-            ? McJelly.release
-            : GlassSpring.interactive(),
+      panel = ListenableBuilder(
+        listenable: _stretchRevision,
         child: panel,
-        builder: (context, offset, child) => SpringBuilder(
-          value: _touched ? 1 : 0,
-          spring: _touched ? McJelly.press : McJelly.release,
+        builder: (context, child) => OffsetSpringBuilder(
+          value: _dragStretch,
+          spring: _dragStretch == Offset.zero
+              ? McJelly.release
+              : GlassSpring.interactive(),
           child: child,
-          builder: (context, press, child) => RawLiquidStretch(
-            stretchPixels: offset,
-            pressGrowthPixels: press * _pressGrowth,
-            anchorStretch: true,
-            child: child!,
+          builder: (context, offset, child) => SpringBuilder(
+            value: _touched ? 1 : 0,
+            spring: _touched ? McJelly.press : McJelly.release,
+            child: child,
+            builder: (context, press, child) => RawLiquidStretch(
+              stretchPixels: offset,
+              pressGrowthPixels: press * _pressGrowth,
+              anchorStretch: true,
+              child: child!,
+            ),
           ),
         ),
       );
@@ -1076,12 +1088,13 @@ class _McPopoverMenuState<T> extends State<McPopoverMenu<T>>
       if (_instant) return row;
       final begin = _rowStaggerMs * math.min(index, _rowStaggerMaxRows - 1);
       final total = _rowsDuration.inMilliseconds;
-      final reveal = CurvedAnimation(
-        parent: _rowsController,
-        curve: Interval(
-          begin / total,
-          math.min(1.0, (begin + _rowDurationMs) / total),
-          curve: _rowCurve,
+      final reveal = _rowsController.drive(
+        CurveTween(
+          curve: Interval(
+            begin / total,
+            math.min(1.0, (begin + _rowDurationMs) / total),
+            curve: _rowCurve,
+          ),
         ),
       );
       return AnimatedBuilder(
