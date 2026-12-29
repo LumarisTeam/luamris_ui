@@ -6,7 +6,7 @@
 
 同时支持 Cupertino 与 Material · 原生亮暗模式 · iOS 26 液态玻璃自适应 · 零额外状态管理依赖
 
-[![Version](https://img.shields.io/badge/version-v0.7.0-007AFF?style=flat-square)](https://github.com/LumarisTeam/luamris_ui/releases)
+[![Version](https://img.shields.io/badge/version-v0.7.1-007AFF?style=flat-square)](https://github.com/LumarisTeam/luamris_ui/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-%3E%3D3.47.7-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.13.0-0175C2?style=flat-square&logo=dart&logoColor=white)](https://dart.dev)
 [![CI](https://img.shields.io/github/actions/workflow/status/LumarisTeam/luamris_ui/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/LumarisTeam/luamris_ui/actions/workflows/ci.yml)
@@ -41,7 +41,7 @@ dependencies:
   luamris_ui:
     git:
       url: https://github.com/LumarisTeam/luamris_ui
-      ref: v0.7.0
+      ref: v0.7.1
   cupertino_ui: ^1.1.3
   material_ui: ^1.7.0
 ```

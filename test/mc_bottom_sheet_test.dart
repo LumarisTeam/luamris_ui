@@ -410,6 +410,30 @@ void main() {
     Rect surfaceRect(WidgetTester tester) =>
         tester.getRect(find.byType(McGlass));
 
+    testWidgets('tall sheets consume the top safe area exactly once', (
+      tester,
+    ) async {
+      await usePhoneSurface(tester);
+      tester.view.padding = const FakeViewPadding(top: 62, bottom: 34);
+      await show(
+        tester,
+        builder: (_) =>
+            const SafeArea(key: ValueKey("body"), child: SizedBox.expand()),
+      );
+      expect(surfaceRect(tester).top, 62);
+      expect(surfaceRect(tester).bottom, 802);
+      expect(
+        MediaQuery.paddingOf(tester.element(find.byKey(const ValueKey("body"))))
+            .top,
+        0,
+      );
+      tester.view.padding = const FakeViewPadding(top: 62);
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      expect(surfaceRect(tester).top, 62);
+      expect(surfaceRect(tester).bottom, 844 - keyboard - 8);
+    });
+
     for (final liquid in [false, true]) {
       testWidgets('lifts the phone sheet and limits it, liquid=$liquid', (
         tester,

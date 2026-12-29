@@ -183,16 +183,13 @@ Future<T?> showMcBottomSheet<T>({
     return Align(
       alignment: isPhone ? Alignment.bottomCenter : Alignment.center,
       child: SafeArea(
-        top: false,
+        minimum: EdgeInsets.only(top: isPhone ? 40 : 0),
         left: !hasDetents,
         right: !hasDetents,
         bottom: !hasDetents || reservesBottomInset,
         child: Padding(
           padding: isPhone
-              ? EdgeInsets.only(
-                  top: 40,
-                  bottom: reservesBottomInset ? barInset : 0,
-                )
+              ? EdgeInsets.only(bottom: reservesBottomInset ? barInset : 0)
               : const EdgeInsets.symmetric(horizontal: 20),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxWidth),

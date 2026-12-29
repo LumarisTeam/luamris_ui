@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.1
+
+### Fixed
+
+- `showMcBottomSheet` 根据设备顶部安全区限制弹层高度，手机上至少留出 40 点。长列表的拖动条会避开灵动岛，内部的 `SafeArea` 也不会重复添加顶部空白。
+- `McCodeField` 和 `McSwipeAction` 在宿主应用缺少 Cupertino 本地化资源时使用默认文案。
+
+### Changed
+
+- 更新快速上手指南，补充设计规范、导航布局、玻璃效果和动效文档。
+
 ## 0.7.0
 
 ### Added

@@ -1,6 +1,6 @@
 # APP_DESIGN.md — luamris_ui 接入与 AI 开发最佳实践
 
-> 适用版本：`luamris_ui 0.7.0`（Flutter `>= 3.47.7`，Dart `^3.13.0`）
+> 适用版本：`luamris_ui 0.7.1`（Flutter `>= 3.47.7`，Dart `^3.13.0`）
 >
 > 面向两类读者：
 > - **AI 编程助手**：把本文件作为生成 / 修改 App 界面时的强制规范。
@@ -99,7 +99,7 @@ dependencies:
   luamris_ui:
     git:
       url: https://github.com/LumarisTeam/luamris_ui
-      ref: v0.7.0
+      ref: v0.7.1
   cupertino_ui: ^1.1.3
   material_ui: ^1.7.0
   # 使用了 CupertinoIcons 时还需要（说明详见其 icons.dart）
