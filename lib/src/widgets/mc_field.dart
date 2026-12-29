@@ -219,14 +219,12 @@ class _McFieldState extends State<McField> {
         widget.style ??
         (section != null ? McFieldStyle.grouped : McFieldStyle.filled);
     final effectiveLabelWidth = widget.labelWidth ?? section?.labelWidth;
-    final effectiveClearButtonMode =
-        widget.clearButtonMode ??
-        (widget.maxLines == 1 &&
-                !isPassword &&
-                widget.enabled &&
-                !widget.readOnly
-            ? OverlayVisibilityMode.editing
-            : OverlayVisibilityMode.never);
+    final effectiveClearButtonMode = !widget.enabled || widget.readOnly
+        ? OverlayVisibilityMode.never
+        : (widget.clearButtonMode ??
+              (widget.maxLines == 1 && !isPassword
+                  ? OverlayVisibilityMode.editing
+                  : OverlayVisibilityMode.never));
 
     return FormField<String>(
       initialValue: _controller.text,
@@ -397,7 +395,10 @@ class _McFieldState extends State<McField> {
               child: suffixWidget,
             ),
       padding: EdgeInsets.zero,
-      decoration: null,
+      // Use an empty BoxDecoration instead of null: CupertinoTextField paints
+      // its own unrounded disabledColor rectangle whenever decoration == null
+      // and enabled == false.
+      decoration: const BoxDecoration(),
       style: textStyle,
       placeholderStyle: placeholderStyle,
     );
@@ -549,7 +550,9 @@ class _McFieldState extends State<McField> {
                   horizontal: 16,
                   vertical: 14,
                 ),
-                decoration: null,
+                // Empty BoxDecoration avoids CupertinoTextField's unrounded
+                // disabledColor fill inside the outer rounded DecoratedBox.
+                decoration: const BoxDecoration(),
                 style: textStyle,
                 placeholderStyle: placeholderStyle,
               ),

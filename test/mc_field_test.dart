@@ -58,15 +58,16 @@ void main() {
           greaterThanOrEqualTo(52),
         );
 
-        // Inside McFormSection, McField renders borderless (no ShapeDecoration
-        // input box directly wrapping the CupertinoTextField).
+        // Inside McFormSection, McField renders borderless with an empty
+        // BoxDecoration (never null, so disabled CupertinoTextField does not
+        // paint an unrounded gray fill).
         final nameTextField = tester.widget<CupertinoTextField>(
           find.descendant(
             of: find.byKey(const Key('name')),
             matching: find.byType(CupertinoTextField),
           ),
         );
-        expect(nameTextField.decoration, isNull);
+        expect(nameTextField.decoration, const BoxDecoration());
         expect(nameTextField.clearButtonMode, OverlayVisibilityMode.editing);
       },
     );
@@ -213,6 +214,66 @@ void main() {
       await tester.pumpAndSettle();
       expect(switched, isTrue);
     });
+
+    testWidgets(
+      'disabled McField omits unrounded disabled fill and hides clear button',
+      (tester) async {
+        final titleController = TextEditingController(text: '测试标题');
+        final filledController = TextEditingController(text: '独立输入');
+        addTearDown(titleController.dispose);
+        addTearDown(filledController.dispose);
+
+        await tester.pumpWidget(
+          _wrap(
+            Column(
+              children: [
+                McFormSection(
+                  children: [
+                    McField.text(
+                      key: const Key('grouped-disabled'),
+                      controller: titleController,
+                      enabled: false,
+                      clearButtonMode: OverlayVisibilityMode.editing,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                McField.text(
+                  key: const Key('filled-disabled'),
+                  controller: filledController,
+                  enabled: false,
+                  clearButtonMode: OverlayVisibilityMode.editing,
+                ),
+              ],
+            ),
+          ),
+        );
+
+        for (final key in const [
+          Key('grouped-disabled'),
+          Key('filled-disabled'),
+        ]) {
+          final tfFinder = find.descendant(
+            of: find.byKey(key),
+            matching: find.byType(CupertinoTextField),
+          );
+          final tf = tester.widget<CupertinoTextField>(tfFinder);
+          expect(tf.decoration, const BoxDecoration());
+          expect(tf.clearButtonMode, OverlayVisibilityMode.never);
+
+          final containers = tester.widgetList<Container>(
+            find.descendant(of: tfFinder, matching: find.byType(Container)),
+          );
+          for (final container in containers) {
+            expect(container.color, isNull);
+            final decoration = container.decoration;
+            if (decoration is BoxDecoration) {
+              expect(decoration.color, isNull);
+            }
+          }
+        }
+      },
+    );
 
     testWidgets('renders cleanly in dark mode', (tester) async {
       await tester.pumpWidget(
