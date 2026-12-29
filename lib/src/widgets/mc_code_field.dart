@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../motion/mc_motion.dart';
 import '../theme/mc_context.dart';
+import '../utils/cupertino_strings.dart';
 
 enum McCodeStatus { idle, verifying, error, success }
 
@@ -129,35 +130,37 @@ class _McCodeFieldState extends State<McCodeField>
     _focus.requestFocus();
     _menu.show(
       context: context,
-      contextMenuBuilder: (context) =>
-          CupertinoAdaptiveTextSelectionToolbar.buttonItems(
-            anchors: TextSelectionToolbarAnchors(primaryAnchor: anchor),
-            buttonItems: [
-              ContextMenuButtonItem(
-                type: ContextMenuButtonType.paste,
-                onPressed: () async {
-                  _menu.remove();
-                  final data = await Clipboard.getData(Clipboard.kTextPlain);
-                  if (!mounted ||
-                      !widget.enabled ||
-                      _status == McCodeStatus.verifying ||
-                      _status == McCodeStatus.success) {
-                    return;
-                  }
-                  final digits = (data?.text ?? '').replaceAll(
-                    RegExp(r'[^0-9]'),
-                    '',
-                  );
-                  if (digits.isEmpty) return;
-                  final code = digits.substring(0, digits.length.clamp(0, 6));
-                  _text.value = TextEditingValue(
-                    text: code,
-                    selection: TextSelection.collapsed(offset: code.length),
-                  );
-                },
-              ),
-            ],
-          ),
+      contextMenuBuilder: (context) => withCupertinoStrings(
+        context,
+        CupertinoAdaptiveTextSelectionToolbar.buttonItems(
+          anchors: TextSelectionToolbarAnchors(primaryAnchor: anchor),
+          buttonItems: [
+            ContextMenuButtonItem(
+              type: ContextMenuButtonType.paste,
+              onPressed: () async {
+                _menu.remove();
+                final data = await Clipboard.getData(Clipboard.kTextPlain);
+                if (!mounted ||
+                    !widget.enabled ||
+                    _status == McCodeStatus.verifying ||
+                    _status == McCodeStatus.success) {
+                  return;
+                }
+                final digits = (data?.text ?? '').replaceAll(
+                  RegExp(r'[^0-9]'),
+                  '',
+                );
+                if (digits.isEmpty) return;
+                final code = digits.substring(0, digits.length.clamp(0, 6));
+                _text.value = TextEditingValue(
+                  text: code,
+                  selection: TextSelection.collapsed(offset: code.length),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 

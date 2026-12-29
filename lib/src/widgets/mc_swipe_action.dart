@@ -16,6 +16,7 @@ class McSwipeActionItem {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.showLabel = true,
     this.isDestructive = false,
     this.backgroundColor,
     this.foregroundColor,
@@ -24,6 +25,9 @@ class McSwipeActionItem {
   final String label;
   final VoidCallback onPressed;
   final IconData? icon;
+
+  /// Hide the visible label when an icon is present, keeping it for semantics.
+  final bool showLabel;
   final bool isDestructive;
   final Color? backgroundColor;
   final Color? foregroundColor;
@@ -258,23 +262,25 @@ class _McSwipeActionState extends State<McSwipeAction>
           fontWeight: FontWeight.w600,
         ),
         textAlign: TextAlign.center,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (action.icon != null) ...[
-              Icon(action.icon),
-              const SizedBox(height: 4),
-            ],
-            Flexible(
-              child: Text(
-                action.label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+        child: !action.showLabel && action.icon != null
+            ? Icon(action.icon, semanticLabel: action.label)
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (action.icon != null) ...[
+                    Icon(action.icon),
+                    const SizedBox(height: 4),
+                  ],
+                  Flexible(
+                    child: Text(
+                      action.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
 

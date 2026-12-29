@@ -14,36 +14,115 @@ class ListTilesDemo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const McSectionHeader(title: Text('左右滑动 McSwipeAction')),
-          McSwipeAction(
-            allowLeftFullSwipe: true,
-            leftActions: [
-              McSwipeActionItem(
-                label: '已读',
-                icon: CupertinoIcons.check_mark,
-                backgroundColor: m.success,
-                onPressed: () => _showToast(context, '已标记为已读'),
+          McSection(
+            header: const Text('左右滑动 McSwipeAction'),
+            footer: const Text('支持仅展开、双向一滑到底触发（回拉可取消）以及 showLabel: false 仅图标样式。'),
+            children: [
+              McSwipeAction(
+                borderRadius: BorderRadius.zero,
+                leftActions: [
+                  McSwipeActionItem(
+                    label: '已读',
+                    icon: CupertinoIcons.check_mark,
+                    backgroundColor: m.success,
+                    onPressed: () => _showToast(context, '已标记为已读'),
+                  ),
+                ],
+                rightActions: [
+                  McSwipeActionItem(
+                    label: '收藏',
+                    icon: CupertinoIcons.star,
+                    onPressed: () => _showToast(context, '已收藏'),
+                  ),
+                  McSwipeActionItem(
+                    label: '删除',
+                    icon: CupertinoIcons.trash,
+                    isDestructive: true,
+                    onPressed: () => _showToast(context, '点击了删除操作'),
+                  ),
+                ],
+                child: McListTile(
+                  leading: const McAvatar(name: '通知', size: 40),
+                  title: const Text('校园活动提醒（基础展开）'),
+                  subtitle: const Text('默认仅展开操作按钮，点击后触发'),
+                  onTap: () => _showToast(context, '打开通知'),
+                ),
+              ),
+              McSwipeAction(
+                borderRadius: BorderRadius.zero,
+                allowLeftFullSwipe: true,
+                allowRightFullSwipe: true,
+                leftActions: [
+                  McSwipeActionItem(
+                    label: '已读',
+                    icon: CupertinoIcons.check_mark,
+                    backgroundColor: m.success,
+                    onPressed: () => _showToast(context, '右滑到底：已标记为已读'),
+                  ),
+                  McSwipeActionItem(
+                    label: '置顶',
+                    icon: CupertinoIcons.pin,
+                    backgroundColor: m.warning,
+                    onPressed: () => _showToast(context, '已置顶'),
+                  ),
+                ],
+                rightActions: [
+                  McSwipeActionItem(
+                    label: '收藏',
+                    icon: CupertinoIcons.star,
+                    onPressed: () => _showToast(context, '已收藏'),
+                  ),
+                  McSwipeActionItem(
+                    label: '删除',
+                    icon: CupertinoIcons.trash,
+                    isDestructive: true,
+                    onPressed: () => _showToast(context, '左滑到底：已删除'),
+                  ),
+                ],
+                child: McListTile(
+                  leading: const McAvatar(name: '快滑', size: 40),
+                  title: const Text('双向一滑到底（Full Swipe）'),
+                  subtitle: const Text('右滑到底标为已读，左滑到底直接删除'),
+                  onTap: () => _showToast(context, '打开双向全滑示例'),
+                ),
+              ),
+              McSwipeAction(
+                borderRadius: BorderRadius.zero,
+                actionWidth: 64,
+                allowLeftFullSwipe: true,
+                allowRightFullSwipe: true,
+                leftActions: [
+                  McSwipeActionItem(
+                    label: '已读',
+                    icon: CupertinoIcons.check_mark,
+                    showLabel: false,
+                    backgroundColor: m.success,
+                    onPressed: () => _showToast(context, '仅图标：已标记为已读'),
+                  ),
+                ],
+                rightActions: [
+                  McSwipeActionItem(
+                    label: '收藏',
+                    icon: CupertinoIcons.star,
+                    showLabel: false,
+                    onPressed: () => _showToast(context, '仅图标：已收藏'),
+                  ),
+                  McSwipeActionItem(
+                    label: '删除',
+                    icon: CupertinoIcons.trash,
+                    showLabel: false,
+                    isDestructive: true,
+                    onPressed: () => _showToast(context, '仅图标：已删除'),
+                  ),
+                ],
+                child: McListTile(
+                  leading: const McAvatar(name: '图标', size: 40),
+                  title: const Text('仅图标不显示文字（showLabel: false）'),
+                  subtitle: const Text('隐藏文字标签保留无障碍语义，并支持双向一滑到底'),
+                  onTap: () => _showToast(context, '打开仅图标示例'),
+                ),
               ),
             ],
-            rightActions: [
-              McSwipeActionItem(
-                label: '收藏',
-                icon: CupertinoIcons.star,
-                onPressed: () => _showToast(context, '已收藏'),
-              ),
-              McSwipeActionItem(
-                label: '删除',
-                icon: CupertinoIcons.trash,
-                isDestructive: true,
-                onPressed: () => _showToast(context, '点击了删除操作'),
-              ),
-            ],
-            child: McListTile(
-              leading: const McAvatar(name: '通知', size: 40),
-              title: const Text('校园活动提醒'),
-              subtitle: const Text('右滑到底标记已读，左滑显示收藏和删除'),
-              onTap: () => _showToast(context, '打开通知'),
-            ),
           ),
           const SizedBox(height: 24),
           const McSectionHeader(title: Text('完整配置')),

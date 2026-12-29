@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:luamris_ui/luamris_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-// The two apps below are copied from the quick start in README.md.
+// The two apps below are copied from the quick start in docs/getting-started.md.
 
 class MyCupertinoApp extends StatefulWidget {
   const MyCupertinoApp({super.key});
@@ -100,8 +100,8 @@ void main() {
     });
   }
 
-  test('README.md contains the same code', () {
-    final quickStart = File('README.md')
+  test('docs/getting-started.md contains the same code', () {
+    final quickStart = File('docs/getting-started.md')
         .readAsStringSync()
         .split('## 快速上手')
         .last

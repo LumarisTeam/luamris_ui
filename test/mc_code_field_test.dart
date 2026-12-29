@@ -10,7 +10,6 @@ Widget wrap(
   double width = 360,
   double textScale = 1,
 }) => MaterialApp(
-  localizationsDelegates: const [DefaultCupertinoLocalizations.delegate],
   theme: McThemeData.materialTheme(McColors.light),
   home: MediaQuery(
     data: MediaQueryData(
@@ -50,6 +49,98 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
   });
+
+  testWidgets(
+    'long press renders localized paste menu in CupertinoApp without flutter_localizations',
+    (tester) async {
+      final controller = TextEditingController();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.getData' ? {'text': '654321'} : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        CupertinoApp(
+          locale: const Locale('zh'),
+          supportedLocales: const [Locale('zh')],
+          localizationsDelegates: const [
+            GlobalCupertinoLocalizations.delegate,
+            DefaultWidgetsLocalizations.delegate,
+          ],
+          builder: (context, child) => McThemeData.wrap(child: child!),
+          home: CupertinoPageScaffold(
+            child: Center(
+              child: SizedBox(
+                width: 360,
+                child: McCodeField(controller: controller),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(find.byType(AnimatedContainer).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('粘贴'), findsOneWidget);
+      await tester.tap(find.text('粘贴'));
+      await tester.pumpAndSettle();
+      expect(controller.text, '654321');
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'long press falls back to default paste label when CupertinoLocalizations is absent',
+    (tester) async {
+      final controller = TextEditingController();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.getData' ? {'text': '987654'} : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: McColors.light.background,
+          builder: (context, child) => McThemeData.wrap(
+            colors: McColors.light,
+            child: child!,
+          ),
+          pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+            settings: settings,
+            pageBuilder: (context, _, _) => builder(context),
+          ),
+          home: Center(
+            child: SizedBox(
+              width: 360,
+              child: McCodeField(controller: controller),
+            ),
+          ),
+        ),
+      );
+      await tester.longPress(find.byType(AnimatedContainer).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Paste'), findsOneWidget);
+      await tester.tap(find.text('Paste'));
+      await tester.pumpAndSettle();
+      expect(controller.text, '987654');
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    },
+  );
   testWidgets('paste filters digits, limits six and completes once per edit', (
     tester,
   ) async {
